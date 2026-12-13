@@ -206,6 +206,12 @@ body.overlay {
   padding: 0 4px;
   vertical-align: 1px;
 }
+.tag-warn {
+  background: var(--meh);
+}
+.private {
+  line-height: 1.5;
+}
 .avatar {
   width: 32px;
   height: 32px;
@@ -300,6 +306,10 @@ body.overlay {
   background: rgba(255, 122, 47, 0.1);
   border: 1px solid rgba(255, 122, 47, 0.35);
   line-height: 1.5;
+}
+.error-notice {
+  background: rgba(255, 107, 94, 0.12);
+  border-color: rgba(255, 107, 94, 0.45);
 }
 .link.accent {
   color: var(--accent);

@@ -1,4 +1,4 @@
-import type { AppState, HeroInfo, RosterPlayer, RosterSource, StatsEntry, WinLoss } from '../../../shared/types'
+import type { AppState, HeroInfo, RosterPlayer, RosterSource, StatsEntry, SteamInfo, WinLoss } from '../../../shared/types'
 import { api, rankName, timeAgo, winrate, wrClass } from '../lib'
 
 export function sourceLabel(src: RosterSource): string {
@@ -30,7 +30,29 @@ function Wr({ wl, label }: { wl: WinLoss; label: string }) {
   )
 }
 
-function PlayerRow({ player, entry, heroes }: { player: RosterPlayer; entry?: StatsEntry; heroes: AppState['heroes'] }) {
+/** Low Dota hours or a fresh Steam account often means a smurf. */
+function isSuspicious(steam?: SteamInfo): boolean {
+  if (!steam) return false
+  const yearsOld = steam.createdAt ? (Date.now() / 1000 - steam.createdAt) / (365 * 86400) : null
+  return (steam.dotaHours != null && steam.dotaHours < 500) || (yearsOld != null && yearsOld < 1)
+}
+
+function SteamFacts({ steam }: { steam?: SteamInfo }) {
+  if (!steam) return null
+  const parts: string[] = []
+  if (steam.dotaHours != null) parts.push(`${steam.dotaHours.toLocaleString('en-US')} h`)
+  if (steam.createdAt) parts.push(`since ${new Date(steam.createdAt * 1000).getFullYear()}`)
+  if (steam.level != null) parts.push(`lvl ${steam.level}`)
+  if (parts.length === 0) return <span className="muted tiny">Steam profile private</span>
+  return (
+    <span className="muted tiny" title="From the public Steam profile: hours in Dota, account created, Steam level">
+      {parts.join(' · ')}
+      {isSuspicious(steam) && <span className="tag tag-warn">low hours</span>}
+    </span>
+  )
+}
+
+function PlayerRow({ player, entry, heroes, steam }: { player: RosterPlayer; entry?: StatsEntry; heroes: AppState['heroes']; steam?: SteamInfo }) {
   const current = player.heroId ? heroes[player.heroId] : undefined
   const data = entry?.status === 'ready' ? entry.data : null
   const heroStat = data && player.heroId ? data.heroStats[player.heroId] : undefined
@@ -53,6 +75,7 @@ function PlayerRow({ player, entry, heroes }: { player: RosterPlayer; entry?: St
           <span className="muted small">
             {data ? rankName(data.rankTier, data.leaderboardRank) : entry?.status === 'error' ? 'error' : '…'}
           </span>
+          <SteamFacts steam={steam} />
         </div>
       </div>
 
@@ -61,7 +84,16 @@ function PlayerRow({ player, entry, heroes }: { player: RosterPlayer; entry?: St
       ) : entry.status === 'error' ? (
         <div className="cell-wide error">Could not load stats: {entry.error}</div>
       ) : data!.isPrivate ? (
-        <div className="cell-wide muted">🔒 Private profile ("Expose Public Match Data" is off)</div>
+        <div className="cell-wide muted private">
+          🔒 Match history is private ("Expose Public Match Data" is off) — no winrates or heroes anywhere.
+          {steam?.dotaHours != null && (
+            <>
+              {' '}
+              Steam: <b>{steam.dotaHours.toLocaleString('en-US')} h</b> in Dota
+              {steam.dotaHours2w ? <>, {steam.dotaHours2w} h in the last 2 weeks</> : null}.
+            </>
+          )}
+        </div>
       ) : (
         <>
           <Wr wl={data!.wl.d7} label="7 days" />
@@ -130,7 +162,7 @@ function TeamBlock({ title, className, players, state }: { title: string; classN
         <div className="cell-recent">Recent games</div>
       </div>
       {players.map((p) => (
-        <PlayerRow key={p.accountId} player={p} entry={state.stats[p.accountId]} heroes={state.heroes} />
+        <PlayerRow key={p.accountId} player={p} entry={state.stats[p.accountId]} heroes={state.heroes} steam={state.steam[p.accountId]} />
       ))}
     </section>
   )

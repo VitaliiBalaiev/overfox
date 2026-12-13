@@ -129,7 +129,7 @@ function MatchTab({ state }: { state: AppState }) {
 
 // ---------------------------------------------------------------- Settings tab
 
-function SettingsTab({ settings }: { settings: Settings }) {
+function SettingsTab({ settings, error }: { settings: Settings; error: string | null }) {
   const [draft, setDraft] = useState(settings)
   const [saved, setSaved] = useState(false)
   useEffect(() => setDraft(settings), [settings])
@@ -145,6 +145,7 @@ function SettingsTab({ settings }: { settings: Settings }) {
 
   return (
     <div className="settings">
+      {error && <div className="notice error-notice">{error}. Settings work until Overfox restarts.</div>}
       <div className="card">
         <h2>General</h2>
         <label>
@@ -295,7 +296,7 @@ function App() {
       </header>
 
       {tab === 'match' && <MatchTab state={state} />}
-      {tab === 'settings' && <SettingsTab settings={state.settings} />}
+      {tab === 'settings' && <SettingsTab settings={state.settings} error={state.settingsError} />}
       {tab === 'log' && <LogTab logs={state.logs} />}
     </div>
   )

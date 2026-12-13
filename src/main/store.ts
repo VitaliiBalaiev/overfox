@@ -1,6 +1,6 @@
 import { app } from 'electron'
 import { EventEmitter } from 'node:events'
-import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import type { AppState, Settings } from '../shared/types'
@@ -51,9 +51,11 @@ class Store extends EventEmitter {
       rosterSource: 'none',
       serverFound: false,
       stats: {},
+      steam: {},
       heroes: {},
       panelOpen: false,
       settings: loadSettings(),
+      settingsError: null,
       update: { state: 'idle' },
       logs: []
     }
@@ -91,14 +93,32 @@ class Store extends EventEmitter {
     this.scheduleEmit()
   }
 
+  /**
+   * Writes settings.json via a temp file + rename (no half-written file), retrying once.
+   * Failures used to be swallowed silently, so an API key could live only in memory
+   * and vanish on restart — now they are logged and shown in the Settings tab.
+   */
   private persistSettings(): void {
-    try {
-      const dir = app.getPath('userData')
-      if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
-      writeFileSync(settingsFile(), JSON.stringify(this.state.settings, null, 2))
-    } catch (e) {
-      console.error('Failed to save settings', e)
+    const dir = app.getPath('userData')
+    const file = settingsFile()
+    const data = JSON.stringify(this.state.settings, null, 2)
+    let lastError: unknown = null
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
+        const tmp = `${file}.tmp`
+        writeFileSync(tmp, data)
+        renameSync(tmp, file)
+        if (readFileSync(file, 'utf8') !== data) throw new Error('settings.json content did not match after writing')
+        if (this.state.settingsError) this.set({ settingsError: null })
+        return
+      } catch (e) {
+        lastError = e
+      }
     }
+    const msg = `Could not save settings to ${file}: ${(lastError as Error)?.message ?? lastError}`
+    this.set({ settingsError: msg })
+    this.log(msg)
   }
 
   private scheduleEmit(): void {

@@ -61,6 +61,16 @@ export type StatsEntry =
   | { status: 'ready'; data: PlayerStats }
   | { status: 'error'; error: string }
 
+/** Public Steam profile facts — available even when Dota match data is private. */
+export interface SteamInfo {
+  profilePublic: boolean
+  /** unix seconds */
+  createdAt: number | null
+  level: number | null
+  dotaHours: number | null
+  dotaHours2w: number | null
+}
+
 export interface HeroInfo {
   id: number
   name: string
@@ -102,9 +112,12 @@ export interface AppState {
   /** we know which game server we are on (so Steam API could list all players) */
   serverFound: boolean
   stats: Record<number, StatsEntry>
+  steam: Record<number, SteamInfo>
   heroes: Record<number, HeroInfo>
   panelOpen: boolean
   settings: Settings
+  /** set when settings.json could not be written (settings then live only until restart) */
+  settingsError: string | null
   update: UpdateStatus
   logs: string[]
 }

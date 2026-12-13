@@ -5,7 +5,7 @@ import type { MainTab, RosterPlayer, RosterSource, Settings } from '../shared/ty
 import { findDotaDir, installGsiConfig, isGsiInstalled } from './dota'
 import { GsiServer, type GsiUpdate } from './gsi'
 import { LogWatcher } from './logWatcher'
-import { fetchRealtimeRoster, fetchServerSteamId } from './steamRealtime'
+import { fetchRealtimeRoster, fetchServerSteamId, getSteamInfo } from './steamRealtime'
 import { ANONYMOUS_ID, getHeroes, getPlayerStats } from './stats'
 import { store } from './store'
 import { checkForUpdates, initUpdater, installUpdate } from './updater'
@@ -57,6 +57,20 @@ function setRoster(players: RosterPlayer[], source: RosterSource): void {
   s.log(`Roster (${source}): ${merged.map((p) => `${p.accountId}${p.isMe ? '*' : ''}`).join(', ') || 'empty'}`)
   s.set({ roster: merged, rosterSource: source })
   void loadStats(merged.map((p) => p.accountId))
+  void loadSteamInfo(merged.map((p) => p.accountId))
+}
+
+/** Steam account age, Steam level and Dota hours — available even when Dota match data is private. */
+async function loadSteamInfo(ids: number[]): Promise<void> {
+  const key = s.state.settings.steamApiKey
+  const missing = ids.filter((id) => !s.state.steam[id])
+  if (!key || missing.length === 0) return
+  try {
+    const info = await getSteamInfo(key, missing)
+    s.set({ steam: { ...s.state.steam, ...info } })
+  } catch (e) {
+    s.log(`Steam profiles: ${(e as Error).message}`)
+  }
 }
 
 /** Updates heroes/names from another source without dropping players we already know. */
@@ -184,14 +198,25 @@ function scheduleRealtime(): void {
     !!settings.steamApiKey &&
     (!!mySteamId || !!gameServer)
   if (!active) {
-    if (realtimeTimer) clearInterval(realtimeTimer)
+    if (realtimeTimer) clearTimeout(realtimeTimer)
     realtimeTimer = null
     return
   }
   if (realtimeTimer) return
-  void pollRealtime()
-  realtimeTimer = setInterval(() => void pollRealtime(), 10000)
+  // Valve publishes live match data with the ~2 minute spectator delay, so it usually shows up
+  // near the end of the draft. Poll fast until we have the lobby, then slowly for hero updates.
+  // `generation` stops an old loop when polling is stopped and started again while a request runs.
+  const generation = ++realtimeGeneration
+  const run = (): void => {
+    void pollRealtime().finally(() => {
+      if (generation !== realtimeGeneration || realtimeTimer === null) return
+      const haveLobby = s.state.rosterSource === 'steam-realtime'
+      realtimeTimer = setTimeout(run, haveLobby ? 10000 : 3000)
+    })
+  }
+  realtimeTimer = setTimeout(run, 0)
 }
+let realtimeGeneration = 0
 
 let realtimeMisses = 0
 async function pollRealtime(): Promise<void> {
@@ -210,7 +235,7 @@ async function pollRealtime(): Promise<void> {
     }
     const rt = await fetchRealtimeRoster(key, gameServer.id)
     if (!rt) {
-      if (++realtimeMisses % 6 === 1) s.log(`Steam API: server ${gameServer.id} has no live data yet`)
+      if (++realtimeMisses % 20 === 1) s.log(`Steam API: server ${gameServer.id} has no live data yet`)
       return
     }
     realtimeMisses = 0
@@ -218,7 +243,11 @@ async function pollRealtime(): Promise<void> {
       s.log(`Steam API: data belongs to another match (${rt.matchId}), waiting`)
       return
     }
-    if (s.state.rosterSource === 'steam-realtime' || s.state.roster.length < rt.players.length) {
+    const sameIds =
+      s.state.roster.length === rt.players.length && rt.players.every((p) => s.state.roster.some((r) => r.accountId === p.accountId))
+    if (s.state.rosterSource === 'steam-realtime' && sameIds) {
+      mergeHeroes(rt.players) // only heroes / names change during the game
+    } else if (s.state.rosterSource === 'steam-realtime' || s.state.roster.length < rt.players.length) {
       if (s.state.rosterSource !== 'steam-realtime') s.log(`Steam: got the lobby (${rt.players.length} players)`)
       setRoster(rt.players, 'steam-realtime')
     } else {
@@ -367,7 +396,12 @@ function setupIpc(): void {
     s.log('GSI config reinstalled')
   })
   ipcMain.handle('manual:load', () => loadManualPlayers())
-  ipcMain.handle('stats:refresh', () => loadStats(s.state.roster.map((p) => p.accountId), true))
+  ipcMain.handle('stats:refresh', () => {
+    const ids = s.state.roster.map((p) => p.accountId)
+    s.set({ steam: {} })
+    void loadSteamInfo(ids)
+    return loadStats(ids, true)
+  })
   ipcMain.handle('update:check', () => checkForUpdates())
   ipcMain.on('update:install', () => installUpdate())
   ipcMain.on('open:external', (_e, url: string) => {
