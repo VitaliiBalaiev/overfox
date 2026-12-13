@@ -34,7 +34,7 @@ function fakeStats(accountId: number, i: number): PlayerStats {
       const games = 40 - k * 6 + Math.round(r() * 5)
       return { heroId, games, win: Math.round(games * (0.35 + r() * 0.35)) }
     })
-  const names = ['Ваня_Мідер', 'NoobMaster', 'Sh4dow', 'pos5enjoyer', 'ultra_kill', 'Kotyk', 'xXSlarkXx', 'Dendi fan', 'tilted', '[private]']
+  const names = ['MidOrFeed', 'NoobMaster', 'Sh4dow', 'pos5enjoyer', 'ultra_kill', 'Kotyk', 'xXSlarkXx', 'Dendi fan', 'tilted', '[private]']
   return {
     accountId,
     name: names[i] ?? `#${accountId}`,
@@ -90,13 +90,11 @@ export function createMockApi(): OverfoxApi {
     stats,
     heroes,
     panelOpen: true,
-    iconVisible: true,
     settings: {
       hotkey: 'Alt+Shift+D',
       steamApiKey: '',
       openDotaApiKey: '',
       launchOnStartup: false,
-      alwaysShowIcon: false,
       manualPlayers: '',
       gsiPort: 53000,
       gsiToken: 'dev'
@@ -124,6 +122,7 @@ export function createMockApi(): OverfoxApi {
     checkForUpdates: async () => set({ update: { state: 'none' } }),
     installUpdate: () => {},
     openExternal: (url) => window.open(url, '_blank'),
-    showMainWindow: () => {}
+    showMainWindow: () => {},
+    onNavigate: () => () => {}
   }
 }

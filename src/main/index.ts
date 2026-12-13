@@ -1,7 +1,7 @@
 import { app, BrowserWindow, globalShortcut, ipcMain, Menu, shell, Tray } from 'electron'
 import { writeFile } from 'node:fs'
 import { join } from 'node:path'
-import type { RosterPlayer, RosterSource, Settings } from '../shared/types'
+import type { MainTab, RosterPlayer, RosterSource, Settings } from '../shared/types'
 import { findDotaDir, installGsiConfig, isGsiInstalled } from './dota'
 import { GsiServer, type GsiUpdate } from './gsi'
 import { LogWatcher } from './logWatcher'
@@ -54,7 +54,7 @@ function setRoster(players: RosterPlayer[], source: RosterSource): void {
     merged.unshift({ accountId: myAccountId, team: myTeam, slot: null, heroId: myHeroId, isMe: true })
   }
   for (const p of merged) if (p.isMe && p.team == null) p.team = myTeam
-  s.log(`Склад (${source}): ${merged.map((p) => `${p.accountId}${p.isMe ? '*' : ''}`).join(', ') || 'порожньо'}`)
+  s.log(`Roster (${source}): ${merged.map((p) => `${p.accountId}${p.isMe ? '*' : ''}`).join(', ') || 'empty'}`)
   s.set({ roster: merged, rosterSource: source })
   void loadStats(merged.map((p) => p.accountId))
 }
@@ -115,7 +115,7 @@ function parseManualPlayers(text: string): number[] {
 function loadManualPlayers(): void {
   const ids = parseManualPlayers(s.state.settings.manualPlayers)
   if (ids.length === 0) {
-    s.log('Ручний список порожній — встав ID або посилання на профілі (Dotabuff/OpenDota/STRATZ/Steam)')
+    s.log('Manual list is empty — paste account IDs or profile links (Dotabuff/OpenDota/STRATZ/Steam)')
     return
   }
   const players = ids.map((accountId, i) => ({
@@ -125,21 +125,10 @@ function loadManualPlayers(): void {
     heroId: null
   }))
   setRoster(players, 'manual')
-  s.log(`Завантажено ${ids.length} гравців з ручного списку`)
-  togglePanel(true)
+  s.log(`Loaded ${ids.length} players from the manual list`)
 }
 
 // ---------------------------------------------------------------- game state
-
-function updateIconVisibility(): void {
-  const { phase, settings, panelOpen } = s.state
-  const inMatch = phase === 'draft' || phase === 'loading' || phase === 'game' || phase === 'post'
-  const iconVisible = inMatch || settings.alwaysShowIcon || panelOpen
-  s.set({ iconVisible })
-  if (!overlayWin) return
-  if (iconVisible || panelOpen) overlayWin.showInactive()
-  else overlayWin.hide()
-}
 
 function onGsi(u: GsiUpdate): void {
   const prev = { ...s.state } // snapshot: s.set() mutates the state object
@@ -168,7 +157,7 @@ function onGsi(u: GsiUpdate): void {
   }
 
   if (newMatchId || enteredGame) {
-    s.log(`Нова гра${u.matchId ? `: match ${u.matchId}` : ' (без match id: бот/локальна гра)'} (${u.rawGameState})`)
+    s.log(`New game${u.matchId ? `: match ${u.matchId}` : ' (no match id: bot/local game)'} (${u.rawGameState})`)
     // The log announces the server a few seconds BEFORE GSI reports the new match — keep it
     // unless it is known to belong to a different match.
     if (gameServer?.matchId && u.matchId && gameServer.matchId !== u.matchId) gameServer = null
@@ -183,14 +172,11 @@ function onGsi(u: GsiUpdate): void {
     s.set({ roster: s.state.roster.map((p) => (p.isMe ? { ...p, team: u.team } : p)) })
   }
 
-  if (prev.phase !== u.phase) {
-    s.log(`Фаза: ${prev.phase} → ${u.phase}`)
-    updateIconVisibility()
-  }
+  if (prev.phase !== u.phase) s.log(`Phase: ${prev.phase} → ${u.phase}`)
   scheduleRealtime()
 }
 
-/** Steam Web API fallback: works once you are connected to the game server. */
+/** Steam Web API: lists all players once we know the game server. */
 function scheduleRealtime(): void {
   const { phase, settings } = s.state
   const active =
@@ -220,20 +206,20 @@ async function pollRealtime(): Promise<void> {
       if (!id) return
       gameServer = { id, matchId: s.state.matchId, at: Date.now() }
       s.set({ serverFound: true })
-      s.log(`Steam: знайшов сервер гри ${id}`)
+      s.log(`Steam: found game server ${id}`)
     }
     const rt = await fetchRealtimeRoster(key, gameServer.id)
     if (!rt) {
-      if (++realtimeMisses % 6 === 1) s.log(`Steam API: сервер ${gameServer.id} ще не віддає дані гри`)
+      if (++realtimeMisses % 6 === 1) s.log(`Steam API: server ${gameServer.id} has no live data yet`)
       return
     }
     realtimeMisses = 0
     if (rt.matchId && s.state.matchId && rt.matchId !== s.state.matchId) {
-      s.log(`Steam API: дані іншого матчу (${rt.matchId}), чекаю`)
+      s.log(`Steam API: data belongs to another match (${rt.matchId}), waiting`)
       return
     }
     if (s.state.rosterSource === 'steam-realtime' || s.state.roster.length < rt.players.length) {
-      if (s.state.rosterSource !== 'steam-realtime') s.log(`Steam: отримав склад лобі (${rt.players.length} гравців)`)
+      if (s.state.rosterSource !== 'steam-realtime') s.log(`Steam: got the lobby (${rt.players.length} players)`)
       setRoster(rt.players, 'steam-realtime')
     } else {
       mergeHeroes(rt.players)
@@ -245,38 +231,53 @@ async function pollRealtime(): Promise<void> {
 
 // ---------------------------------------------------------------- panel / hotkey / tray
 
+/**
+ * The overlay window is visible only while the panel is open (hotkey / tray).
+ * Every open and close forces click-through back on: if the panel was closed with the
+ * hotkey while the cursor was over it, the renderer never gets a mouseleave, and a
+ * transparent full-screen window that still catches the mouse would swallow game clicks.
+ */
 function togglePanel(open?: boolean): void {
   const next = open ?? !s.state.panelOpen
   s.set({ panelOpen: next })
-  updateIconVisibility()
+  if (!overlayWin || overlayWin.isDestroyed()) return
+  overlayWin.setIgnoreMouseEvents(true, { forward: true })
+  if (next) {
+    overlayWin.showInactive()
+    overlayWin.setAlwaysOnTop(true, 'screen-saver')
+  } else {
+    overlayWin.hide()
+  }
 }
 
 function registerHotkey(hotkey: string): void {
   globalShortcut.unregisterAll()
   try {
     const ok = globalShortcut.register(hotkey, () => togglePanel())
-    if (!ok) s.log(`Не вдалося зареєструвати гарячу клавішу ${hotkey} (зайнята іншою програмою?)`)
+    if (!ok) s.log(`Could not register hotkey ${hotkey} (used by another program?)`)
   } catch {
-    s.log(`Некоректна гаряча клавіша: ${hotkey}`)
+    s.log(`Invalid hotkey: ${hotkey}`)
   }
 }
 
-function showMain(): void {
+function showMain(tab?: MainTab): void {
   if (!mainWin) return
   mainWin.show()
   mainWin.focus()
+  if (tab) mainWin.webContents.send('nav', tab)
 }
 
 function buildTray(): void {
   tray = new Tray(iconPath())
   tray.setToolTip('Overfox — Dota 2 stats overlay')
   const menu = Menu.buildFromTemplate([
-    { label: 'Відкрити Overfox', click: showMain },
-    { label: 'Показати / сховати панель', click: () => togglePanel() },
-    { label: 'Перевірити оновлення', click: () => void checkForUpdates() },
+    { label: 'Open Overfox', click: () => showMain('match') },
+    { label: 'Show / hide panel', click: () => togglePanel() },
+    { label: 'Settings', click: () => showMain('settings') },
+    { label: 'Check for updates', click: () => void checkForUpdates() },
     { type: 'separator' },
     {
-      label: 'Вийти',
+      label: 'Quit',
       click: () => {
         ;(app as unknown as { isQuitting?: boolean }).isQuitting = true
         app.quit()
@@ -284,7 +285,7 @@ function buildTray(): void {
     }
   ])
   tray.setContextMenu(menu)
-  tray.on('click', showMain)
+  tray.on('click', () => showMain())
 }
 
 function applyLoginItem(settings: Settings): void {
@@ -298,19 +299,19 @@ async function setupDota(): Promise<void> {
   const dir = await findDotaDir()
   s.set({ dotaPath: dir })
   if (!dir) {
-    s.log('Dota 2 не знайдено. Встанови гру через Steam і перезапусти Overfox.')
+    s.log('Dota 2 not found. Install it via Steam and restart Overfox.')
     return
   }
   s.log(`Dota 2: ${dir}`)
   if (TEST_MODE) {
     if (s.state.settings.gsiPort !== 53099) s.setSettings({ gsiPort: 53099 })
-    s.log('Тестовий режим: GSI конфіг у папку Dota не записується, порт 53099')
+    s.log('Test mode: GSI config is not written to the Dota folder, port 53099')
   } else if (!isGsiInstalled(dir, s.state.settings)) {
     try {
       installGsiConfig(dir, s.state.settings)
-      s.log('Встановлено конфіг Game State Integration (перезапусти Dota, якщо вона відкрита)')
+      s.log('Installed the Game State Integration config (restart Dota if it is running)')
     } catch (e) {
-      s.log(`Не вдалося записати GSI конфіг: ${(e as Error).message}`)
+      s.log(`Could not write the GSI config: ${(e as Error).message}`)
     }
   }
   s.set({ gsiInstalled: isGsiInstalled(dir, s.state.settings) })
@@ -322,7 +323,7 @@ async function setupDota(): Promise<void> {
     const hasNew = players.some((p) => !known.has(p.accountId))
     // Never replace a fuller roster (e.g. from Steam API) with a smaller one from the log.
     if (hasNew && (s.state.rosterSource !== 'steam-realtime' || players.length >= s.state.roster.length)) {
-      s.log(`Лог гри: гравців у лобі ${players.length}`)
+      s.log(`Game log: ${players.length} players in the lobby`)
       setRoster(players, 'console-log')
     } else {
       mergeHeroes(players)
@@ -333,8 +334,8 @@ async function setupDota(): Promise<void> {
     gameServer = { id, matchId, at: Date.now() }
     s.set({ serverFound: true })
     s.log(
-      `Лог гри: сервер ${id}${matchId ? ` (match ${matchId})` : ''}` +
-        (s.state.settings.steamApiKey ? '' : ' — додай Steam API ключ, щоб побачити всіх гравців')
+      `Game log: server ${id}${matchId ? ` (match ${matchId})` : ''}` +
+        (s.state.settings.steamApiKey ? '' : ' — add a Steam Web API key to see all players')
     )
     scheduleRealtime()
   })
@@ -346,7 +347,8 @@ async function setupDota(): Promise<void> {
 function setupIpc(): void {
   ipcMain.handle('state:get', () => s.state)
   ipcMain.on('overlay:interactive', (_e, interactive: boolean) => {
-    overlayWin?.setIgnoreMouseEvents(!interactive, { forward: true })
+    // A late mouseenter after the panel closed must not make the window catch clicks again.
+    overlayWin?.setIgnoreMouseEvents(!(interactive && s.state.panelOpen), { forward: true })
   })
   ipcMain.on('panel:toggle', (_e, open?: boolean) => togglePanel(open))
   ipcMain.handle('settings:save', (_e, patch: Partial<Settings>) => {
@@ -355,7 +357,6 @@ function setupIpc(): void {
     const after = s.state.settings
     if (patch.hotkey && patch.hotkey !== before.hotkey) registerHotkey(after.hotkey)
     if (patch.launchOnStartup !== undefined) applyLoginItem(after)
-    if (patch.alwaysShowIcon !== undefined) updateIconVisibility()
     if (patch.steamApiKey !== undefined) scheduleRealtime()
   })
   ipcMain.handle('gsi:install', async () => {
@@ -363,7 +364,7 @@ function setupIpc(): void {
     if (!s.state.dotaPath) return
     installGsiConfig(s.state.dotaPath, s.state.settings)
     s.set({ gsiInstalled: true })
-    s.log('GSI конфіг перевстановлено')
+    s.log('GSI config reinstalled')
   })
   ipcMain.handle('manual:load', () => loadManualPlayers())
   ipcMain.handle('stats:refresh', () => loadStats(s.state.roster.map((p) => p.accountId), true))
@@ -372,10 +373,10 @@ function setupIpc(): void {
   ipcMain.on('open:external', (_e, url: string) => {
     if (/^https:\/\//.test(url)) void shell.openExternal(url)
   })
-  ipcMain.on('main:show', () => showMain())
+  ipcMain.on('main:show', (_e, tab?: MainTab) => showMain(tab))
 }
 
-app.on('second-instance', showMain)
+app.on('second-instance', () => showMain())
 app.on('window-all-closed', () => {
   /* keep running in tray */
 })
@@ -409,7 +410,7 @@ app.whenReady().then(async () => {
       writeFile(join(app.getPath('userData'), 'last-gsi.json'), JSON.stringify(rest, null, 2), () => {})
     }
   })
-  gsi.on('error', (e: Error) => s.log(`GSI сервер: ${e.message}`))
+  gsi.on('error', (e: Error) => s.log(`GSI server: ${e.message}`))
   gsi.start(settings.gsiPort, settings.gsiToken)
   registerHotkey(settings.hotkey)
   applyLoginItem(settings)
@@ -417,8 +418,7 @@ app.whenReady().then(async () => {
 
   getHeroes(settings.openDotaApiKey)
     .then((heroes) => s.set({ heroes }))
-    .catch((e) => s.log(`Не вдалося завантажити список героїв: ${e.message}`))
+    .catch((e) => s.log(`Could not load the hero list: ${e.message}`))
 
   initUpdater()
-  updateIconVisibility()
 })

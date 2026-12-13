@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { AppState, OverfoxApi, Settings } from '../shared/types'
+import type { AppState, MainTab, OverfoxApi, Settings } from '../shared/types'
 
 const api: OverfoxApi = {
   getState: () => ipcRenderer.invoke('state:get'),
@@ -17,7 +17,12 @@ const api: OverfoxApi = {
   checkForUpdates: () => ipcRenderer.invoke('update:check'),
   installUpdate: () => ipcRenderer.send('update:install'),
   openExternal: (url) => ipcRenderer.send('open:external', url),
-  showMainWindow: () => ipcRenderer.send('main:show')
+  showMainWindow: (tab) => ipcRenderer.send('main:show', tab),
+  onNavigate: (cb) => {
+    const listener = (_e: unknown, tab: MainTab): void => cb(tab)
+    ipcRenderer.on('nav', listener)
+    return () => ipcRenderer.removeListener('nav', listener)
+  }
 }
 
 contextBridge.exposeInMainWorld('overfox', api)

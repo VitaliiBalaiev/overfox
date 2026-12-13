@@ -101,47 +101,6 @@ body.overlay {
   pointer-events: auto;
 }
 
-.fox-button {
-  position: absolute;
-  left: 10px;
-  top: 32%;
-  width: 52px;
-  height: 52px;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 122, 47, 0.5);
-  background: rgba(13, 17, 23, 0.85);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
-  transition: transform 0.12s;
-}
-.fox-button:hover {
-  transform: scale(1.07);
-}
-.fox-button.active {
-  border-color: var(--accent);
-}
-.fox-button.pulse {
-  animation: pulse 1.6s ease-in-out infinite;
-}
-@keyframes pulse {
-  50% {
-    box-shadow: 0 0 0 6px rgba(255, 122, 47, 0.25), 0 6px 18px rgba(0, 0, 0, 0.5);
-  }
-}
-.badge {
-  position: absolute;
-  right: -6px;
-  top: -6px;
-  background: var(--accent);
-  color: #1b0d03;
-  font-size: 11px;
-  font-weight: 700;
-  border-radius: 9px;
-  padding: 1px 6px;
-}
-
 .panel {
   position: absolute;
   left: 50%;
@@ -469,4 +428,63 @@ textarea {
   font-size: 12px;
   color: var(--muted);
   white-space: pre-wrap;
+}
+
+/* ---------------------------------------------------------- tabs */
+
+.app-head {
+  gap: 18px;
+}
+.tabs {
+  display: flex;
+  gap: 4px;
+  background: #151b23;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 3px;
+  margin-right: auto;
+}
+.tab {
+  background: none;
+  border: 0;
+  border-radius: 7px;
+  padding: 6px 16px;
+  cursor: pointer;
+  color: var(--muted);
+}
+.tab:hover {
+  color: var(--text);
+}
+.tab.active {
+  background: #222b36;
+  color: var(--text);
+  font-weight: 600;
+}
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.card-head h2 {
+  margin: 0;
+}
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 760px;
+}
+.settings-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+}
+.hotkey-hint {
+  margin-right: 8px;
+  align-self: center;
+}
+.logs {
+  max-height: none;
+  min-height: 300px;
 }

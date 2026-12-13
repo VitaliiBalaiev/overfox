@@ -23,7 +23,7 @@ export function useAppState(): AppState | null {
 const MEDALS = ['', 'Herald', 'Guardian', 'Crusader', 'Archon', 'Legend', 'Ancient', 'Divine', 'Immortal']
 
 export function rankName(rankTier: number | null, leaderboard: number | null): string {
-  if (!rankTier) return 'Без рангу'
+  if (!rankTier) return 'Unranked'
   const medal = Math.floor(rankTier / 10)
   const stars = rankTier % 10
   if (medal === 8) return leaderboard ? `Immortal #${leaderboard}` : 'Immortal'
@@ -46,7 +46,7 @@ export function wrClass(wr: number | null): string {
 
 export function timeAgo(unixSeconds: number): string {
   const diff = Date.now() / 1000 - unixSeconds
-  if (diff < 3600) return `${Math.max(1, Math.round(diff / 60))} хв тому`
-  if (diff < 86400) return `${Math.round(diff / 3600)} год тому`
-  return `${Math.round(diff / 86400)} дн тому`
+  if (diff < 3600) return `${Math.max(1, Math.round(diff / 60))} min ago`
+  if (diff < 86400) return `${Math.round(diff / 3600)} h ago`
+  return `${Math.round(diff / 86400)} days ago`
 }

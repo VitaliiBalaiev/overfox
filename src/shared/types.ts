@@ -72,7 +72,6 @@ export interface Settings {
   steamApiKey: string
   openDotaApiKey: string
   launchOnStartup: boolean
-  alwaysShowIcon: boolean
   manualPlayers: string
   gsiPort: number
   gsiToken: string
@@ -105,11 +104,12 @@ export interface AppState {
   stats: Record<number, StatsEntry>
   heroes: Record<number, HeroInfo>
   panelOpen: boolean
-  iconVisible: boolean
   settings: Settings
   update: UpdateStatus
   logs: string[]
 }
+
+export type MainTab = 'match' | 'settings' | 'log'
 
 export interface OverfoxApi {
   getState(): Promise<AppState>
@@ -123,5 +123,7 @@ export interface OverfoxApi {
   checkForUpdates(): Promise<void>
   installUpdate(): void
   openExternal(url: string): void
-  showMainWindow(): void
+  showMainWindow(tab?: MainTab): void
+  /** main window: the tray / overlay asks to switch to a tab */
+  onNavigate(cb: (tab: MainTab) => void): () => void
 }

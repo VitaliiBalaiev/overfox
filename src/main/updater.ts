@@ -16,7 +16,7 @@ export function initUpdater(): void {
   autoUpdater.on('checking-for-update', () => s.set({ update: { state: 'checking' } }))
   autoUpdater.on('update-available', (i) => {
     s.set({ update: { state: 'available', version: i.version } })
-    s.log(`Знайдено оновлення ${i.version}, завантажую…`)
+    s.log(`Update ${i.version} found, downloading…`)
   })
   autoUpdater.on('update-not-available', () => s.set({ update: { state: 'none' } }))
   autoUpdater.on('download-progress', (p) =>
@@ -24,7 +24,7 @@ export function initUpdater(): void {
   )
   autoUpdater.on('update-downloaded', (i) => {
     s.set({ update: { state: 'ready', version: i.version } })
-    s.log(`Оновлення ${i.version} готове — встановиться при перезапуску`)
+    s.log(`Update ${i.version} is ready — it installs on the next restart`)
   })
   autoUpdater.on('error', (e) => s.set({ update: { state: 'error', message: friendlyError(e) } }))
 
@@ -34,7 +34,7 @@ export function initUpdater(): void {
 
 export async function checkForUpdates(): Promise<void> {
   if (!app.isPackaged) {
-    store().set({ update: { state: 'error', message: 'Оновлення працюють лише у встановленій версії' } })
+    store().set({ update: { state: 'error', message: 'Updates work only in the installed app' } })
     return
   }
   try {
@@ -47,8 +47,8 @@ export async function checkForUpdates(): Promise<void> {
 function friendlyError(e: unknown): string {
   const msg = String((e as Error)?.message ?? e)
   // GitHub answers 404 for releases of a private repository when no token is sent.
-  if (/\b404\b/.test(msg)) return 'релізи недоступні (репозиторій приватний або ще немає релізу)'
-  if (/ENOTFOUND|ETIMEDOUT|ECONNRESET|net::/.test(msg)) return 'немає з’єднання з GitHub'
+  if (/\b404\b/.test(msg)) return 'no releases available (private repository or no release yet)'
+  if (/ENOTFOUND|ETIMEDOUT|ECONNRESET|net::/.test(msg)) return 'cannot reach GitHub'
   return msg.split('\n')[0]
 }
 

@@ -10,7 +10,6 @@ const defaultSettings = (): Settings => ({
   steamApiKey: '',
   openDotaApiKey: '',
   launchOnStartup: false,
-  alwaysShowIcon: false,
   manualPlayers: '',
   gsiPort: 53000,
   gsiToken: randomBytes(12).toString('hex')
@@ -24,6 +23,7 @@ function loadSettings(): Settings {
   const defaults = defaultSettings()
   try {
     const raw = JSON.parse(readFileSync(settingsFile(), 'utf8'))
+    delete raw.alwaysShowIcon // removed in 0.2.0
     return { ...defaults, ...raw }
   } catch {
     return defaults
@@ -53,7 +53,6 @@ class Store extends EventEmitter {
       stats: {},
       heroes: {},
       panelOpen: false,
-      iconVisible: false,
       settings: loadSettings(),
       update: { state: 'idle' },
       logs: []

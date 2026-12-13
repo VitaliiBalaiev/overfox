@@ -1,8 +1,8 @@
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import type { AppState, Settings } from '../../shared/types'
+import type { AppState, MainTab, Settings } from '../../shared/types'
 import { FoxLogo } from './components/FoxLogo'
-import { MatchTable } from './components/MatchTable'
+import { MatchTable, sourceLabel } from './components/MatchTable'
 import { api, useAppState } from './lib'
 import './styles.css'
 
@@ -19,79 +19,183 @@ function UpdateBadge({ state }: { state: AppState }) {
   const u = state.update
   switch (u.state) {
     case 'checking':
-      return <span className="muted">перевіряю оновлення…</span>
+      return <span className="muted">checking for updates…</span>
     case 'available':
-      return <span>знайдено {u.version}, завантажую…</span>
+      return <span>update {u.version} found, downloading…</span>
     case 'downloading':
-      return <span>завантаження оновлення {u.percent}%</span>
+      return <span>downloading update {u.percent}%</span>
     case 'ready':
       return (
         <button className="btn primary" onClick={() => api.installUpdate()}>
-          Перезапустити й оновити до {u.version}
+          Restart to update to {u.version}
         </button>
       )
     case 'none':
-      return <span className="muted">остання версія</span>
+      return <span className="muted">up to date</span>
     case 'error':
-      return <span className="muted" title={u.message}>оновлення: {u.message.slice(0, 60)}</span>
+      return (
+        <span className="muted" title={u.message}>
+          updates: {u.message.slice(0, 60)}
+        </span>
+      )
     default:
       return null
   }
 }
 
-function SettingsForm({ settings }: { settings: Settings }) {
-  const [draft, setDraft] = useState(settings)
-  useEffect(() => setDraft(settings), [settings])
-  const dirty = JSON.stringify(draft) !== JSON.stringify(settings)
-  const field = <K extends keyof Settings>(k: K, v: Settings[K]) => setDraft({ ...draft, [k]: v })
+// ---------------------------------------------------------------- Match tab
 
+function StatusCard({ state }: { state: AppState }) {
+  const gsiAlive = !!state.gsiLastEventAt && Date.now() - state.gsiLastEventAt < 90_000
   return (
     <div className="card">
-      <h2>Налаштування</h2>
-      <label>
-        Гаряча клавіша панелі
-        <input value={draft.hotkey} onChange={(e) => field('hotkey', e.target.value)} placeholder="Alt+Shift+D" />
-        <span className="hint">Формат Electron: Alt+Shift+D, Ctrl+F1, F10…</span>
-      </label>
-      <label>
-        Steam Web API ключ <span className="muted">(рекомендовано)</span>
-        <input
-          type="password"
-          value={draft.steamApiKey}
-          onChange={(e) => field('steamApiKey', e.target.value.trim())}
-          placeholder="32 символи"
-        />
-        <span className="hint">
-          Безкоштовно на{' '}
-          <button className="link" onClick={() => api.openExternal('https://steamcommunity.com/dev/apikey')}>
-            steamcommunity.com/dev/apikey
+      <h2>Status</h2>
+      <ul className="checks">
+        <Check ok={!!state.dotaPath}>{state.dotaPath ? 'Dota 2 found' : 'Dota 2 not found'}</Check>
+        <Check ok={state.gsiInstalled}>
+          Game State Integration {state.gsiInstalled ? 'installed' : 'not installed'}{' '}
+          <button className="link muted" onClick={() => void api.installGsi()}>
+            (reinstall)
           </button>
-          . Дає склад лобі й героїв усіх гравців через офіційний API Valve. Твій профіль Steam має мати публічні
-          «Подробиці ігор». Ключ зберігається тільки на твоєму ПК.
-        </span>
-      </label>
-      <label>
-        OpenDota API ключ <span className="muted">(необов'язково)</span>
-        <input
-          type="password"
-          value={draft.openDotaApiKey}
-          onChange={(e) => field('openDotaApiKey', e.target.value.trim())}
-        />
-        <span className="hint">Без ключа: 60 запитів/хв (≈ 2 запити на гравця). Для пари друзів цього вистачає.</span>
-      </label>
-      <label className="row-check">
-        <input type="checkbox" checked={draft.launchOnStartup} onChange={(e) => field('launchOnStartup', e.target.checked)} />
-        Запускати разом з Windows (у трей)
-      </label>
-      <label className="row-check">
-        <input type="checkbox" checked={draft.alwaysShowIcon} onChange={(e) => field('alwaysShowIcon', e.target.checked)} />
-        Завжди показувати іконку Overfox поверх екрану (не тільки в катці)
-      </label>
-      <div className="actions">
-        <button className="btn primary" disabled={!dirty} onClick={() => void api.saveSettings(draft)}>
-          Зберегти
+        </Check>
+        <Check ok={gsiAlive} warn>
+          {gsiAlive ? 'Dota is sending data' : 'No data from Dota (start the game; restart it after the first install)'}
+        </Check>
+        <Check ok={state.consoleLogFound} warn>
+          {state.consoleLogFound ? 'console.log found' : 'No console.log — add -condebug to the Dota launch options'}
+        </Check>
+        <Check ok={!!state.settings.steamApiKey} warn>
+          {state.settings.steamApiKey ? 'Steam Web API key set' : 'No Steam Web API key — only you will be shown'}
+        </Check>
+      </ul>
+      <p className="muted small">
+        Phase: <b>{state.phase}</b>
+        {state.matchId && <> · match {state.matchId}</>}
+        {state.myAccountId && <> · your ID {state.myAccountId}</>}
+        {' · '}
+        {sourceLabel(state.rosterSource)}
+      </p>
+    </div>
+  )
+}
+
+function SetupCard({ hotkey }: { hotkey: string }) {
+  return (
+    <div className="card">
+      <h2>One-time setup</h2>
+      <ol className="steps">
+        <li>
+          In Dota: <b>Settings → Video → Display mode: Borderless Window</b>. The overlay is a separate window on top
+          of the game, so it cannot be seen in exclusive fullscreen.
+        </li>
+        <li>
+          Steam → Dota 2 → Properties → Launch options: add <code>-condebug</code>. Overfox reads the game server from
+          Dota's <code>console.log</code>.
+        </li>
+        <li>
+          Add a free <b>Steam Web API key</b> in Settings — Steam's API lists all 10 players and their heroes.
+        </li>
+        <li>
+          Restart Dota. In a match press <b>{hotkey}</b> to show or hide the panel.
+        </li>
+      </ol>
+      <p className="muted small">
+        Overfox does not inject anything into the game and does not read its memory. It only uses Valve's official
+        Game State Integration, Dota's text logs and public APIs (Steam, OpenDota).
+      </p>
+    </div>
+  )
+}
+
+function MatchTab({ state }: { state: AppState }) {
+  return (
+    <>
+      <div className="grid">
+        <StatusCard state={state} />
+        <SetupCard hotkey={state.settings.hotkey} />
+      </div>
+      <div className="card">
+        <div className="card-head">
+          <h2>Current match</h2>
+          <button className="btn ghost" onClick={() => void api.refreshStats()}>
+            Refresh stats
+          </button>
+        </div>
+        <MatchTable state={state} />
+      </div>
+    </>
+  )
+}
+
+// ---------------------------------------------------------------- Settings tab
+
+function SettingsTab({ settings }: { settings: Settings }) {
+  const [draft, setDraft] = useState(settings)
+  const [saved, setSaved] = useState(false)
+  useEffect(() => setDraft(settings), [settings])
+  const dirty = JSON.stringify(draft) !== JSON.stringify(settings)
+  const field = <K extends keyof Settings>(k: K, v: Settings[K]) => {
+    setSaved(false)
+    setDraft({ ...draft, [k]: v })
+  }
+  const save = async () => {
+    await api.saveSettings(draft)
+    setSaved(true)
+  }
+
+  return (
+    <div className="settings">
+      <div className="card">
+        <h2>General</h2>
+        <label>
+          Panel hotkey
+          <input value={draft.hotkey} onChange={(e) => field('hotkey', e.target.value)} placeholder="Alt+Shift+D" />
+          <span className="hint">Shows / hides the stats panel over the game. Format: Alt+Shift+D, Ctrl+F1, F10…</span>
+        </label>
+        <label className="row-check">
+          <input type="checkbox" checked={draft.launchOnStartup} onChange={(e) => field('launchOnStartup', e.target.checked)} />
+          Start with Windows (in the tray)
+        </label>
+      </div>
+
+      <div className="card">
+        <h2>API keys</h2>
+        <label>
+          <span>
+            Steam Web API key <span className="muted">(recommended)</span>
+          </span>
+          <input
+            type="password"
+            value={draft.steamApiKey}
+            onChange={(e) => field('steamApiKey', e.target.value.trim())}
+            placeholder="32 characters"
+          />
+          <span className="hint">
+            Free at{' '}
+            <button className="link accent" onClick={() => api.openExternal('https://steamcommunity.com/dev/apikey')}>
+              steamcommunity.com/dev/apikey
+            </button>{' '}
+            (any domain name, e.g. <code>localhost</code>). Used to get all players and heroes of your match from Valve's
+            official API. Stored only on this PC.
+          </span>
+        </label>
+        <label>
+          <span>
+            OpenDota API key <span className="muted">(optional)</span>
+          </span>
+          <input type="password" value={draft.openDotaApiKey} onChange={(e) => field('openDotaApiKey', e.target.value.trim())} />
+          <span className="hint">Without a key: 60 requests/min (about 2 per player) — plenty for a few friends.</span>
+        </label>
+      </div>
+
+      <div className="settings-actions">
+        {saved && !dirty && <span className="muted">Saved</span>}
+        <button className="btn primary" disabled={!dirty} onClick={() => void save()}>
+          Save settings
         </button>
       </div>
+
+      <ManualPlayers settings={settings} />
     </div>
   )
 }
@@ -100,12 +204,17 @@ function ManualPlayers({ settings }: { settings: Settings }) {
   const [text, setText] = useState(settings.manualPlayers)
   return (
     <div className="card">
-      <h2>Гравці вручну</h2>
+      <h2>Look up players manually</h2>
       <p className="hint">
-        Встав до 10 ID або посилань на профілі (OpenDota, Dotabuff, STRATZ, Steam), через пробіл або з нового рядка.
-        Якщо їх 10, перші 5 підуть у Radiant.
+        Paste up to 10 account IDs or profile links (OpenDota, Dotabuff, STRATZ, Steam), separated by spaces or new
+        lines. With exactly 10, the first 5 go to Radiant. Results appear on the Match tab and in the panel.
       </p>
-      <textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} placeholder="https://www.dotabuff.com/players/111620041" />
+      <textarea
+        rows={4}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="https://www.dotabuff.com/players/111620041"
+      />
       <div className="actions">
         <button
           className="btn primary"
@@ -114,23 +223,48 @@ function ManualPlayers({ settings }: { settings: Settings }) {
             await api.loadManualPlayers()
           }}
         >
-          Показати статистику
+          Show stats
         </button>
       </div>
     </div>
   )
 }
 
+// ---------------------------------------------------------------- Log tab
+
+function LogTab({ logs }: { logs: string[] }) {
+  return (
+    <div className="card">
+      <h2>Event log</h2>
+      <p className="hint">
+        Also saved to <code>%APPDATA%\Overfox\overfox.log</code> — attach it when reporting a problem.
+      </p>
+      <pre className="logs">{logs.slice().reverse().join('\n') || 'No events yet.'}</pre>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- shell
+
+const TABS: { id: MainTab; label: string }[] = [
+  { id: 'match', label: 'Match' },
+  { id: 'settings', label: 'Settings' },
+  { id: 'log', label: 'Log' }
+]
+
 function App() {
   const state = useAppState()
+  const [tab, setTab] = useState<MainTab>('match')
   const [, tick] = useState(0)
   useEffect(() => {
     const t = setInterval(() => tick((n) => n + 1), 5000)
-    return () => clearInterval(t)
+    const off = api.onNavigate(setTab)
+    return () => {
+      clearInterval(t)
+      off()
+    }
   }, [])
   if (!state) return null
-
-  const gsiAlive = !!state.gsiLastEventAt && Date.now() - state.gsiLastEventAt < 90_000
 
   return (
     <div className="app">
@@ -142,79 +276,27 @@ function App() {
             <span className="muted small">v{state.version} · Dota 2 stats overlay</span>
           </div>
         </div>
+        <nav className="tabs">
+          {TABS.map((t) => (
+            <button key={t.id} className={`tab ${tab === t.id ? 'active' : ''}`} onClick={() => setTab(t.id)}>
+              {t.label}
+            </button>
+          ))}
+        </nav>
         <div className="head-right">
           <UpdateBadge state={state} />
           <button className="btn ghost" onClick={() => void api.checkForUpdates()}>
-            Перевірити оновлення
+            Check for updates
           </button>
           <button className="btn" onClick={() => api.togglePanel()}>
-            {state.panelOpen ? 'Сховати' : 'Показати'} панель ({state.settings.hotkey})
+            {state.panelOpen ? 'Hide' : 'Show'} panel ({state.settings.hotkey})
           </button>
         </div>
       </header>
 
-      <div className="grid">
-        <div className="card">
-          <h2>Статус</h2>
-          <ul className="checks">
-            <Check ok={!!state.dotaPath}>{state.dotaPath ? 'Dota 2 знайдена' : 'Dota 2 не знайдена'}</Check>
-            <Check ok={state.gsiInstalled}>
-              Game State Integration {state.gsiInstalled ? 'встановлено' : 'не встановлено'}{' '}
-              <button className="link" onClick={() => void api.installGsi()}>
-                (перевстановити)
-              </button>
-            </Check>
-            <Check ok={gsiAlive} warn>
-              {gsiAlive ? 'Dota передає дані' : 'Немає даних від Dota (запусти гру; після першого встановлення перезапусти її)'}
-            </Check>
-            <Check ok={state.consoleLogFound || !!state.settings.steamApiKey} warn>
-              Джерело складу лобі:{' '}
-              {[state.consoleLogFound && 'console.log', state.settings.steamApiKey && 'Steam API'].filter(Boolean).join(' + ') ||
-                'немає (див. «Як налаштувати»)'}
-            </Check>
-          </ul>
-          <p className="muted small">
-            Фаза: <b>{state.phase}</b>
-            {state.matchId && <> · match {state.matchId}</>}
-            {state.myAccountId && <> · твій ID {state.myAccountId}</>}
-          </p>
-        </div>
-
-        <div className="card">
-          <h2>Як налаштувати (1 раз)</h2>
-          <ol className="steps">
-            <li>
-              У Dota: <b>Налаштування → Відео → Режим екрану: Вікно без рамки (Borderless)</b>. Overlay — це окреме вікно
-              поверх гри, тому в ексклюзивному повноекранному режимі його не видно.
-            </li>
-            <li>
-              Steam → Dota 2 → Властивості → Параметри запуску: додай <code>-condebug</code>. Тоді Dota пише
-              <code> console.log</code>, з якого Overfox бере склад лобі.
-            </li>
-            <li>
-              Додатково встав <b>Steam Web API ключ</b> у налаштуваннях: так з'являються ще й герої всіх гравців.
-            </li>
-            <li>Перезапусти Dota. Коли знайдеться гра, зліва з'явиться іконка лисиці.</li>
-          </ol>
-          <p className="muted small">
-            Overfox нічого не впроваджує в гру й не читає її пам'ять. Він використовує тільки офіційний GSI, текстові логи
-            та публічні API (Steam, OpenDota).
-          </p>
-        </div>
-
-        <SettingsForm settings={state.settings} />
-        <ManualPlayers settings={state.settings} />
-      </div>
-
-      <div className="card">
-        <h2>Поточна гра</h2>
-        <MatchTable state={state} />
-      </div>
-
-      <details className="card">
-        <summary>Журнал подій ({state.logs.length})</summary>
-        <pre className="logs">{state.logs.slice().reverse().join('\n')}</pre>
-      </details>
+      {tab === 'match' && <MatchTab state={state} />}
+      {tab === 'settings' && <SettingsTab settings={state.settings} />}
+      {tab === 'log' && <LogTab logs={state.logs} />}
     </div>
   )
 }

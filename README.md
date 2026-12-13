@@ -1,68 +1,77 @@
 # 🦊 Overfox
 
-Overlay для **Dota 2**, схожий на Porofessor для LoL. Коли ти заходиш у катку, Overfox показує для кожного гравця:
+A stats overlay for **Dota 2**, in the spirit of Porofessor for League of Legends. When you load into a match, press a hotkey and Overfox shows every player's:
 
-- вінрейт за **7 днів, 30 днів і 6 місяців**;
-- улюблених героїв і вінрейт на них;
-- вінрейт на герої, якого гравець пікнув **у цій грі**;
-- **останні ігри** (перемога чи поразка, герой, KDA);
-- ранг.
+- winrate over the last **7 days, 30 days and 6 months**;
+- most played heroes and their winrate on them;
+- winrate on the hero they picked **this game**;
+- **recent games** (win/loss, hero, KDA);
+- rank.
 
-Панель відкривається кліком по іконці лисиці поверх гри або гарячою клавішею `Alt+Shift+D`.
+The panel opens and closes with **`Alt+Shift+D`** (configurable). Nothing is drawn over the game while it is closed.
 
-## Безпека: без інжектів
+## Safe by design: no injection
 
-Overfox **не впроваджується в гру, не читає її пам'ять і не змінює файли гри**. Він використовує тільки:
+Overfox **does not inject into the game, does not read its memory and does not modify game files**. It only uses:
 
-| Що | Звідки | Що робить |
+| What | Where from | How |
 |---|---|---|
-| Стан гри (пік, гра, твій герой) | Офіційний [Game State Integration](https://developer.valvesoftware.com/wiki/Counter-Strike:_Global_Offensive_Game_State_Integration) від Valve | Dota сама шле JSON на `127.0.0.1`. Overfox кладе конфіг у `cfg/gamestate_integration/` |
-| Склад лобі | `console.log` (параметр запуску `-condebug`) та/або Steam Web API `GetRealtimeStats` | Читання текстового лог-файлу / офіційний API |
-| Статистика | [OpenDota API](https://docs.opendota.com/) | Публічні дані матчів |
+| Game state (draft, game, your hero) | Valve's official [Game State Integration](https://developer.valvesoftware.com/wiki/Counter-Strike:_Global_Offensive_Game_State_Integration) | Dota itself POSTs JSON to `127.0.0.1`. Overfox puts a config file into `cfg/gamestate_integration/` |
+| The game server you are on | Dota's own `console.log` (`-condebug` launch option) | Reading a text file |
+| All 10 players and heroes | Steam Web API `GetRealtimeStats` | Official Valve API |
+| Player statistics | [OpenDota API](https://docs.opendota.com/) | Public match data |
 
-Overlay — це окреме прозоре вікно Windows поверх гри (як у Discord чи OBS), а не hook рендера.
+The overlay is a separate transparent window on top of the game (like Discord or OBS overlays), not a render hook.
 
-## Встановлення
+## Install
 
-1. Завантаж `Overfox-Setup-x.y.z.exe` з [Releases](../../releases/latest) і запусти.
-   Windows може показати «Windows захистив ваш ПК»: інсталятор не підписаний платним сертифікатом. Натисни **Докладніше → Все одно запустити**.
-2. У Dota: **Налаштування → Відео → Вікно без рамки (Borderless Window)**.
-3. Steam → Dota 2 → Властивості → Параметри запуску: додай `-condebug`.
-4. (Рекомендовано) Візьми безкоштовний [Steam Web API ключ](https://steamcommunity.com/dev/apikey) і встав його в налаштуваннях Overfox. Твій профіль Steam має мати публічні «Подробиці ігор».
-5. Перезапусти Dota.
+1. Download `Overfox-Setup-x.y.z.exe` from [Releases](../../releases/latest) and run it.
+   Windows SmartScreen may say "Windows protected your PC" because the installer is not signed with a paid certificate: click **More info → Run anyway**.
+2. In Dota: **Settings → Video → Display mode: Borderless Window**.
+3. Steam → Dota 2 → Properties → Launch options: add `-condebug`.
+4. Get a free [Steam Web API key](https://steamcommunity.com/dev/apikey) (any domain, e.g. `localhost`) and paste it in Overfox → **Settings**.
+5. Restart Dota and press `Alt+Shift+D` in a match.
 
-Оновлення приходять автоматично: Overfox перевіряє GitHub Releases при запуску й кожні 3 години, завантажує нову версію у фоні та встановлює її при перезапуску.
+**Updates are automatic:** Overfox checks GitHub Releases on start and every 3 hours, downloads new versions in the background and installs them on the next restart.
 
-Гравці з вимкненою опцією *Expose Public Match Data* у Dota показуються як приватні: їхньої статистики немає ні в кого.
+Players who have *Expose Public Match Data* turned off in Dota show up as private — nobody has their stats.
 
-## Розробка
+## Troubleshooting
+
+The **Log** tab shows what Overfox sees. The same log is saved to `%APPDATA%\Overfox\overfox.log`, and the last game-state packet from Dota to `%APPDATA%\Overfox\last-gsi.json`.
+
+## Development
 
 ```bash
 npm install
-npm run dev        # запуск з hot reload
-npm run dev:web    # тільки UI в браузері з фейковими даними
+npm run dev        # run with hot reload
+npm run dev:web    # UI only, in a browser, with fake data
 npm run typecheck
-npm run dist       # зібрати інсталятор локально → release/
-# тестова копія поруч зі встановленою (порт 53099, не чіпає папку Dota):
-#   PowerShell: $env:OVERFOX_TEST=1; npm run dev
+npm run dist       # build the installer locally → release/
 ```
 
-Структура:
+Test instance next to an installed copy (GSI port 53099, never touches the Dota folder):
 
-```
-src/main/        Electron main: GSI-сервер, читання логів, Steam API, OpenDota, overlay, трей, оновлення
-src/preload/     безпечний міст IPC
-src/renderer/    React UI: overlay.html (панель поверх гри), index.html (налаштування)
-src/shared/      спільні типи
+```powershell
+$env:OVERFOX_TEST=1; npm run dev
 ```
 
-### Випуск нової версії
+Layout:
+
+```
+src/main/        Electron main: GSI server, log reader, Steam API, OpenDota, overlay, tray, updates
+src/preload/     IPC bridge
+src/renderer/    React UI: overlay.html (panel over the game), index.html (main window)
+src/shared/      shared types
+```
+
+### Releasing
 
 ```bash
-npm version patch          # 0.1.0 → 0.1.1, створює коміт і тег
-git push --follow-tags     # GitHub Actions збирає інсталятор і публікує Release
+npm version patch          # 0.2.0 → 0.2.1, creates a commit and a tag
+git push --follow-tags     # GitHub Actions builds the installer and publishes the Release
 ```
 
-## Ліцензія
+## License
 
-MIT. Не пов'язано з Valve Corporation. Dota 2 є торговою маркою Valve.
+MIT. Not affiliated with Valve Corporation. Dota 2 is a trademark of Valve Corporation.
