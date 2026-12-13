@@ -19,7 +19,9 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
+      # npm ci rejects lock files generated on Windows that miss optional wasm deps of rolldown;
+      # npm install resolves them for the runner and still honours the lock file versions.
+      - run: npm install --no-audit --no-fund
       - run: npm run typecheck
       - name: Check tag matches package.json version
         shell: bash
