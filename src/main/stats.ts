@@ -1,0 +1,188 @@
+import { app } from 'electron'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import type { HeroInfo, HeroStat, PlayerStats, RecentMatch, WinLoss } from '../shared/types'
+
+const API = 'https://api.opendota.com/api'
+const CDN = 'https://cdn.cloudflare.steamstatic.com'
+const STATS_TTL = 60 * 60 * 1000 // 1 hour
+const HEROES_TTL = 7 * 24 * 60 * 60 * 1000
+const DAY = 24 * 60 * 60
+
+/** account id Valve uses for anonymous / bot slots */
+export const ANONYMOUS_ID = 4294967295
+
+interface CacheFile {
+  heroes?: { at: number; data: Record<number, HeroInfo> }
+  players: Record<number, PlayerStats>
+}
+
+let cache: CacheFile = { players: {} }
+let cacheLoaded = false
+
+function cachePath(): string {
+  return join(app.getPath('userData'), 'stats-cache.json')
+}
+
+function loadCache(): void {
+  if (cacheLoaded) return
+  cacheLoaded = true
+  try {
+    cache = JSON.parse(readFileSync(cachePath(), 'utf8'))
+    cache.players ??= {}
+  } catch {
+    cache = { players: {} }
+  }
+}
+
+let saveTimer: NodeJS.Timeout | null = null
+function saveCache(): void {
+  if (saveTimer) return
+  saveTimer = setTimeout(() => {
+    saveTimer = null
+    // Keep the cache small: drop entries older than a day.
+    const cutoff = Date.now() - DAY * 1000
+    for (const [id, p] of Object.entries(cache.players)) if (p.fetchedAt < cutoff) delete cache.players[Number(id)]
+    try {
+      writeFileSync(cachePath(), JSON.stringify(cache))
+    } catch {
+      /* ignore */
+    }
+  }, 2000)
+}
+
+// --- tiny concurrency limiter + retry, to stay well within OpenDota's free rate limit (60/min) ---
+let active = 0
+const queue: (() => void)[] = []
+async function limited<T>(fn: () => Promise<T>): Promise<T> {
+  if (active >= 4) await new Promise<void>((r) => queue.push(r))
+  active++
+  try {
+    return await fn()
+  } finally {
+    active--
+    queue.shift()?.()
+  }
+}
+
+async function getJson<T>(path: string, apiKey: string): Promise<T> {
+  const url = `${API}${path}${apiKey ? `${path.includes('?') ? '&' : '?'}api_key=${encodeURIComponent(apiKey)}` : ''}`
+  return limited(async () => {
+    for (let attempt = 0; ; attempt++) {
+      const res = await fetch(url, { headers: { 'User-Agent': 'Overfox/1.0' } })
+      if (res.ok) return (await res.json()) as T
+      if (res.status === 429 && attempt < 3) {
+        await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)))
+        continue
+      }
+      throw new Error(`OpenDota ${res.status}`)
+    }
+  })
+}
+
+export async function getHeroes(apiKey: string): Promise<Record<number, HeroInfo>> {
+  loadCache()
+  if (cache.heroes && Date.now() - cache.heroes.at < HEROES_TTL) return cache.heroes.data
+  const raw = await getJson<Record<string, { id: number; localized_name: string; img: string }>>(
+    '/constants/heroes',
+    apiKey
+  )
+  const data: Record<number, HeroInfo> = {}
+  for (const h of Object.values(raw)) data[h.id] = { id: h.id, name: h.localized_name, img: CDN + h.img.replace(/\?$/, '') }
+  cache.heroes = { at: Date.now(), data }
+  saveCache()
+  return data
+}
+
+interface OdMatch {
+  match_id: number
+  player_slot: number
+  radiant_win: boolean | null
+  start_time: number
+  duration: number
+  hero_id: number
+  kills: number
+  deaths: number
+  assists: number
+}
+
+interface OdPlayer {
+  profile?: { personaname?: string; avatarmedium?: string; fh_unavailable?: boolean }
+  rank_tier?: number | null
+  leaderboard_rank?: number | null
+}
+
+function didWin(m: OdMatch): boolean {
+  const radiant = m.player_slot < 128
+  return radiant === !!m.radiant_win
+}
+
+export function computeStats(accountId: number, player: OdPlayer, matches: OdMatch[]): PlayerStats {
+  const now = Date.now() / 1000
+  const wl = (days: number): WinLoss => {
+    const from = now - days * DAY
+    const r = { win: 0, lose: 0 }
+    for (const m of matches) {
+      if (m.start_time < from || m.radiant_win == null) continue
+      if (didWin(m)) r.win++
+      else r.lose++
+    }
+    return r
+  }
+
+  const heroStats: Record<number, HeroStat> = {}
+  for (const m of matches) {
+    if (m.radiant_win == null) continue
+    const h = (heroStats[m.hero_id] ??= { heroId: m.hero_id, games: 0, win: 0 })
+    h.games++
+    if (didWin(m)) h.win++
+  }
+  const topHeroes = Object.values(heroStats)
+    .sort((a, b) => b.games - a.games || b.win - a.win)
+    .slice(0, 6)
+
+  const recent: RecentMatch[] = [...matches]
+    .sort((a, b) => b.start_time - a.start_time)
+    .slice(0, 12)
+    .map((m) => ({
+      matchId: m.match_id,
+      heroId: m.hero_id,
+      win: didWin(m),
+      kills: m.kills,
+      deaths: m.deaths,
+      assists: m.assists,
+      startTime: m.start_time,
+      duration: m.duration
+    }))
+
+  return {
+    accountId,
+    name: player.profile?.personaname ?? `#${accountId}`,
+    avatar: player.profile?.avatarmedium ?? null,
+    rankTier: player.rank_tier ?? null,
+    leaderboardRank: player.leaderboard_rank ?? null,
+    isPrivate: matches.length === 0 && !!player.profile?.fh_unavailable,
+    wl: { d7: wl(7), d30: wl(30), d180: wl(180) },
+    topHeroes,
+    heroStats,
+    recent,
+    fetchedAt: Date.now()
+  }
+}
+
+/** 2 requests per player: profile + all matches of the last 180 days (only the fields we need). */
+export async function getPlayerStats(accountId: number, apiKey: string, force = false): Promise<PlayerStats> {
+  loadCache()
+  const cached = cache.players[accountId]
+  if (!force && cached && Date.now() - cached.fetchedAt < STATS_TTL) return cached
+
+  const fields = ['hero_id', 'start_time', 'player_slot', 'radiant_win', 'kills', 'deaths', 'assists', 'duration']
+  const [player, matches] = await Promise.all([
+    getJson<OdPlayer>(`/players/${accountId}`, apiKey),
+    getJson<OdMatch[]>(`/players/${accountId}/matches?date=180&${fields.map((f) => `project=${f}`).join('&')}`, apiKey)
+  ])
+  const stats = computeStats(accountId, player, Array.isArray(matches) ? matches : [])
+  cache.players[accountId] = stats
+  saveCache()
+  return stats
+}

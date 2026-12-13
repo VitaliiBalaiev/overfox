@@ -1,0 +1,31 @@
+appId: com.overfox.app
+productName: Overfox
+copyright: Copyright © 2026 Vitalii Balaiev
+directories:
+  output: release
+  buildResources: resources
+files:
+  - out/**/*
+  - package.json
+extraResources:
+  - from: resources/icon.png
+    to: icon.png
+win:
+  icon: resources/icon.png
+  target:
+    - target: nsis
+      arch: [x64]
+  artifactName: Overfox-Setup-${version}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Overfox
+  runAfterFinish: true
+  deleteAppDataOnUninstall: false
+# Auto-update source: GitHub Releases of the repository from package.json "repository".
+publish:
+  provider: github
+  releaseType: release
