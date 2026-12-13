@@ -30,6 +30,20 @@ jobs:
           if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "v$v" != "${GITHUB_REF_NAME}" ]; then
             echo "Tag ${GITHUB_REF_NAME} does not match package.json version $v"; exit 1
           fi
-      - run: npm run release
+      # Build only; electron-builder's own publishing races when creating the release
+      # and can drop the installer. gh uploads all three files in one deterministic step.
+      - run: npm run dist
+      - name: Publish GitHub Release
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          v=$(node -p "require('./package.json').version")
+          tag="v$v"
+          files=(release/Overfox-Setup-$v.exe release/Overfox-Setup-$v.exe.blockmap release/latest.yml)
+          ls -la "${files[@]}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "${files[@]}" --clobber
+          else
+            gh release create "$tag" "${files[@]}" --title "Overfox $v" --generate-notes
+          fi
