@@ -334,6 +334,18 @@ body.overlay {
   height: 15px;
 }
 
+.notice {
+  margin: 10px 0 2px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: rgba(255, 122, 47, 0.1);
+  border: 1px solid rgba(255, 122, 47, 0.35);
+  line-height: 1.5;
+}
+.link.accent {
+  color: var(--accent);
+  text-decoration: underline;
+}
 .empty {
   padding: 30px 10px;
   text-align: center;

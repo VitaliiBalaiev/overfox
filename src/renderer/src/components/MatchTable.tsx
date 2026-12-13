@@ -140,8 +140,29 @@ export function MatchTable({ state }: { state: AppState }) {
   const radiant = roster.filter((p) => p.team === 0)
   const dire = roster.filter((p) => p.team === 1)
   const unknown = roster.filter((p) => p.team == null)
+  const onlyMe = roster.length === 1 && roster[0].isMe && state.rosterSource !== 'manual'
   return (
     <div className="match">
+      {onlyMe && (
+        <div className="notice">
+          {state.settings.steamApiKey ? (
+            state.serverFound ? (
+              <>Чекаю, поки Steam віддасть склад гри (зазвичай з'являється під час піку або на старті гри)…</>
+            ) : (
+              <>Сервер гри ще не знайдено. Переконайся, що Dota запущена з <code>-condebug</code>.</>
+            )
+          ) : (
+            <>
+              Dota не пише інших гравців у свої логи, тому склад лобі береться з офіційного Steam API.{' '}
+              <b>Додай Steam Web API ключ</b> у налаштуваннях (безкоштовно,{' '}
+              <button className="link accent" onClick={() => api.openExternal('https://steamcommunity.com/dev/apikey')}>
+                steamcommunity.com/dev/apikey
+              </button>
+              ), і тут з'являться всі 10 гравців.
+            </>
+          )}
+        </div>
+      )}
       <TeamBlock title="Radiant" className="radiant" players={radiant} state={state} />
       <TeamBlock title="Dire" className="dire" players={dire} state={state} />
       <TeamBlock title="Гравці" className="neutral" players={unknown} state={state} />

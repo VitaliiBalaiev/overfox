@@ -49,6 +49,7 @@ class Store extends EventEmitter {
       myHeroId: null,
       roster: [],
       rosterSource: 'none',
+      serverFound: false,
       stats: {},
       heroes: {},
       panelOpen: false,

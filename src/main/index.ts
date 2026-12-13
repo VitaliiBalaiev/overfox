@@ -31,7 +31,8 @@ const gsi = new GsiServer()
 const logs = new LogWatcher()
 let mySteamId: string | null = null
 let realtimeTimer: NodeJS.Timeout | null = null
-let serverSteamId: string | null = null
+/** Game server we are connected to (from console.log or Steam), used for GetRealtimeStats. */
+let gameServer: { id: string; matchId: string | null; at: number } | null = null
 let myTeam: 0 | 1 | null = null
 let lastLobbyAt = 0
 
@@ -160,12 +161,20 @@ function onGsi(u: GsiUpdate): void {
   else if (enteredGame) patch.matchId = null
   s.set(patch)
 
+  // Back in the menu: whatever the logs report from now on belongs to the next game.
+  if (u.phase === 'menu' && prev.phase !== 'menu') {
+    lastLobbyAt = 0
+    if (gameServer && gameServer.at < Date.now() - 5000) gameServer = null
+  }
+
   if (newMatchId || enteredGame) {
     s.log(`Нова гра${u.matchId ? `: match ${u.matchId}` : ' (без match id: бот/локальна гра)'} (${u.rawGameState})`)
-    serverSteamId = null
-    const lobbyIsFresh = Date.now() - lastLobbyAt < 5 * 60 * 1000
-    if (!lobbyIsFresh || s.state.rosterSource === 'manual') setRoster([], 'none')
+    // The log announces the server a few seconds BEFORE GSI reports the new match — keep it
+    // unless it is known to belong to a different match.
+    if (gameServer?.matchId && u.matchId && gameServer.matchId !== u.matchId) gameServer = null
+    if (lastLobbyAt === 0 || s.state.rosterSource === 'manual') setRoster([], 'none')
   }
+  s.set({ serverFound: !!gameServer })
   if (inGame(u.phase) || u.phase === 'post') ensureMe()
   if (u.heroId && u.heroId !== prev.myHeroId) {
     s.set({ roster: s.state.roster.map((p) => (p.isMe ? { ...p, heroId: u.heroId } : p)) })
@@ -187,7 +196,7 @@ function scheduleRealtime(): void {
   const active =
     (phase === 'draft' || phase === 'game' || phase === 'loading') &&
     !!settings.steamApiKey &&
-    (!!mySteamId || !!serverSteamId)
+    (!!mySteamId || !!gameServer)
   if (!active) {
     if (realtimeTimer) clearInterval(realtimeTimer)
     realtimeTimer = null
@@ -195,22 +204,34 @@ function scheduleRealtime(): void {
   }
   if (realtimeTimer) return
   void pollRealtime()
-  realtimeTimer = setInterval(() => void pollRealtime(), 15000)
+  realtimeTimer = setInterval(() => void pollRealtime(), 10000)
 }
 
+let realtimeMisses = 0
 async function pollRealtime(): Promise<void> {
   const key = s.state.settings.steamApiKey
   if (!key) return
   try {
-    if (!serverSteamId) {
+    if (!gameServer) {
+      // Fallback when the log has no server line: ask Steam where we are playing
+      // (needs a public Steam profile with public "Game details").
       if (!mySteamId) return
       const id = await fetchServerSteamId(key, mySteamId)
       if (!id) return
-      serverSteamId = id
+      gameServer = { id, matchId: s.state.matchId, at: Date.now() }
+      s.set({ serverFound: true })
       s.log(`Steam: знайшов сервер гри ${id}`)
     }
-    const rt = await fetchRealtimeRoster(key, serverSteamId)
-    if (!rt) return
+    const rt = await fetchRealtimeRoster(key, gameServer.id)
+    if (!rt) {
+      if (++realtimeMisses % 6 === 1) s.log(`Steam API: сервер ${gameServer.id} ще не віддає дані гри`)
+      return
+    }
+    realtimeMisses = 0
+    if (rt.matchId && s.state.matchId && rt.matchId !== s.state.matchId) {
+      s.log(`Steam API: дані іншого матчу (${rt.matchId}), чекаю`)
+      return
+    }
     if (s.state.rosterSource === 'steam-realtime' || s.state.roster.length < rt.players.length) {
       if (s.state.rosterSource !== 'steam-realtime') s.log(`Steam: отримав склад лобі (${rt.players.length} гравців)`)
       setRoster(rt.players, 'steam-realtime')
@@ -307,10 +328,14 @@ async function setupDota(): Promise<void> {
       mergeHeroes(players)
     }
   })
-  logs.on('server', (id: string) => {
-    if (id === serverSteamId) return
-    serverSteamId = id
-    s.log(`Лог гри: сервер ${id}`)
+  logs.on('server', (id: string, matchId: string | null) => {
+    if (id === gameServer?.id) return
+    gameServer = { id, matchId, at: Date.now() }
+    s.set({ serverFound: true })
+    s.log(
+      `Лог гри: сервер ${id}${matchId ? ` (match ${matchId})` : ''}` +
+        (s.state.settings.steamApiKey ? '' : ' — додай Steam API ключ, щоб побачити всіх гравців')
+    )
     scheduleRealtime()
   })
   logs.start(dir)

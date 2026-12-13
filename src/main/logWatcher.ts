@@ -82,7 +82,7 @@ export class LogWatcher extends EventEmitter {
         rosterChanged = false
         this.emit('reset')
       }
-      if (r.server) this.emit('server', r.server)
+      if (r.server) this.emit('server', r.server, r.matchId ?? null)
       if (r.lobby) this.emit('roster', r.lobby) // full lobby listing replaces everything
       if (r.changed) rosterChanged = true
     }
@@ -94,6 +94,8 @@ export interface ParseResult {
   reset?: boolean
   changed?: boolean
   server?: string
+  /** match id from the same log line as `server`, if present */
+  matchId?: string
   lobby?: RosterPlayer[]
 }
 
@@ -107,7 +109,11 @@ export interface ParseResult {
  *     "0:" is the player id: 0-4 Radiant, 5-9 Dire.
  *  2. Name lines:  [Server] SV:  "Name<0><[U:1:1002414158]><>" STEAM USERID validated
  *  3. Legacy lobby line with all slots: "... 0:[U:1:111] 1:[U:1:222] ... 9:[U:1:999]"
- *  4. Client connecting to a game server: "Connected to '=[A:1:123456:7890]'" → server steam id.
+ *  4. Client connecting to a game server (online games):
+ *       LOBBY STATE RUN: lobby N: Player AccountID X connecting to MatchID M at ServerID [A:1:a:i] ...
+ *       [Client] CL:  Connected to '=[A:1:a:i]'
+ *     → 64-bit server steam id (+ match id) for Steam's GetRealtimeStats.
+ *     The client log never lists the other players of an online game.
  */
 export class LogParser {
   private players = new Map<number, RosterPlayer>()
@@ -125,11 +131,14 @@ export class LogParser {
       return { reset: true }
     }
 
+    // "LOBBY STATE RUN: lobby N: Player AccountID X connecting to MatchID M at ServerID [A:1:a:i] ..."
     const server = line.match(/\[A:1:(\d+):(\d+)\]/)
-    if (server && /connect/i.test(line)) {
+    // Only the lines that announce a NEW connection (not "Closing ... Connection" after the game).
+    if (server && (/LOBBY STATE RUN:.*connecting to/.test(line) || /CL:\s+Connected to '/.test(line))) {
       // SteamID64 = universe(1) << 56 | type(4 = anon game server) << 52 | instance << 32 | account
       const id = (1n << 56n) | (4n << 52n) | (BigInt(server[2]) << 32n) | BigInt(server[1])
-      return { server: id.toString() }
+      const matchId = line.match(/MatchID (\d+)/)?.[1]
+      return { server: id.toString(), matchId }
     }
 
     if (!line.includes('[U:1:')) return {}

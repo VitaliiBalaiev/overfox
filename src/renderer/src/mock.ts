@@ -86,6 +86,7 @@ export function createMockApi(): OverfoxApi {
     myHeroId: 74,
     roster,
     rosterSource: 'steam-realtime',
+    serverFound: true,
     stats,
     heroes,
     panelOpen: true,

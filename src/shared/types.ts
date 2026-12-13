@@ -100,6 +100,8 @@ export interface AppState {
   myHeroId: number | null
   roster: RosterPlayer[]
   rosterSource: RosterSource
+  /** we know which game server we are on (so Steam API could list all players) */
+  serverFound: boolean
   stats: Record<number, StatsEntry>
   heroes: Record<number, HeroInfo>
   panelOpen: boolean
