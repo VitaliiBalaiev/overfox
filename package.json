@@ -1,7 +1,7 @@
 {
   "name": "overfox",
   "productName": "Overfox",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Dota 2 match stats overlay: winrates, heroes and recent games of every player in your match",
   "main": "out/main/index.js",
   "author": "Vitalii Balaiev",
