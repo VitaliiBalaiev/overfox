@@ -26,7 +26,7 @@ export function initUpdater(): void {
     s.set({ update: { state: 'ready', version: i.version } })
     s.log(`Оновлення ${i.version} готове — встановиться при перезапуску`)
   })
-  autoUpdater.on('error', (e) => s.set({ update: { state: 'error', message: String(e?.message ?? e) } }))
+  autoUpdater.on('error', (e) => s.set({ update: { state: 'error', message: friendlyError(e) } }))
 
   void checkForUpdates()
   setInterval(() => void checkForUpdates(), 3 * 60 * 60 * 1000)
@@ -40,8 +40,16 @@ export async function checkForUpdates(): Promise<void> {
   try {
     await autoUpdater.checkForUpdates()
   } catch (e) {
-    store().set({ update: { state: 'error', message: String((e as Error).message ?? e) } })
+    store().set({ update: { state: 'error', message: friendlyError(e) } })
   }
+}
+
+function friendlyError(e: unknown): string {
+  const msg = String((e as Error)?.message ?? e)
+  // GitHub answers 404 for releases of a private repository when no token is sent.
+  if (/\b404\b/.test(msg)) return 'релізи недоступні (репозиторій приватний або ще немає релізу)'
+  if (/ENOTFOUND|ETIMEDOUT|ECONNRESET|net::/.test(msg)) return 'немає з’єднання з GitHub'
+  return msg.split('\n')[0]
 }
 
 export function installUpdate(): void {
