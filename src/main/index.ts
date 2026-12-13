@@ -1,4 +1,6 @@
 import { app, BrowserWindow, globalShortcut, ipcMain, Menu, shell, Tray } from 'electron'
+import { writeFile } from 'node:fs'
+import { join } from 'node:path'
 import type { RosterPlayer, RosterSource, Settings } from '../shared/types'
 import { findDotaDir, installGsiConfig, isGsiInstalled } from './dota'
 import { GsiServer, type GsiUpdate } from './gsi'
@@ -11,6 +13,13 @@ import { createMainWindow, createOverlayWindow, iconPath } from './windows'
 
 const STEAM64_BASE = 76561197960265728n
 
+/**
+ * OVERFOX_TEST=1: developer test instance that can run next to an installed Overfox —
+ * own data folder, GSI port 53099, and it never writes the GSI config into the Dota folder.
+ */
+const TEST_MODE = process.env.OVERFOX_TEST === '1'
+if (TEST_MODE) app.setPath('userData', join(app.getPath('temp'), 'overfox-test'))
+
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 }
@@ -22,7 +31,8 @@ const gsi = new GsiServer()
 const logs = new LogWatcher()
 let mySteamId: string | null = null
 let realtimeTimer: NodeJS.Timeout | null = null
-let serverSteamId: { matchKey: string; id: string } | null = null
+let serverSteamId: string | null = null
+let myTeam: 0 | 1 | null = null
 let lastLobbyAt = 0
 
 const s = store()
@@ -40,24 +50,34 @@ function setRoster(players: RosterPlayer[], source: RosterSource): void {
     merged.push({ ...p, isMe, heroId: p.heroId ?? (isMe ? myHeroId : null) })
   }
   if (myAccountId && !seen.has(myAccountId) && source !== 'manual') {
-    merged.unshift({ accountId: myAccountId, team: null, slot: null, heroId: myHeroId, isMe: true })
+    merged.unshift({ accountId: myAccountId, team: myTeam, slot: null, heroId: myHeroId, isMe: true })
   }
+  for (const p of merged) if (p.isMe && p.team == null) p.team = myTeam
+  s.log(`Склад (${source}): ${merged.map((p) => `${p.accountId}${p.isMe ? '*' : ''}`).join(', ') || 'порожньо'}`)
   s.set({ roster: merged, rosterSource: source })
   void loadStats(merged.map((p) => p.accountId))
 }
 
-/** Updates hero ids from a newer roster without dropping players we already know. */
+/** Updates heroes/names from another source without dropping players we already know. */
 function mergeHeroes(players: RosterPlayer[]): void {
   const byId = new Map(players.map((p) => [p.accountId, p]))
   let changed = false
   const roster = s.state.roster.map((p) => {
     const n = byId.get(p.accountId)
     if (!n) return p
-    const next = { ...p, heroId: n.heroId ?? p.heroId, team: p.team ?? n.team, name: p.name ?? n.name }
-    if (next.heroId !== p.heroId || next.team !== p.team) changed = true
+    const next = { ...p, heroId: n.heroId ?? p.heroId, team: p.team ?? n.team, name: n.name ?? p.name }
+    if (next.heroId !== p.heroId || next.team !== p.team || next.name !== p.name) changed = true
     return next
   })
   if (changed) s.set({ roster })
+}
+
+/** Makes sure our own row is shown during a game even when no lobby source worked. */
+function ensureMe(): void {
+  const { myAccountId, roster, rosterSource } = s.state
+  if (!myAccountId || rosterSource === 'manual') return
+  if (roster.some((p) => p.accountId === myAccountId)) return
+  setRoster(roster, rosterSource)
 }
 
 async function loadStats(ids: number[], force = false): Promise<void> {
@@ -130,27 +150,33 @@ function onGsi(u: GsiUpdate): void {
     myAccountId: u.accountId ?? prev.myAccountId,
     myHeroId: u.heroId ?? (u.phase === 'menu' ? null : prev.myHeroId)
   }
-  const newMatch = u.matchId && u.matchId !== prev.matchId
-  if (newMatch) {
-    patch.matchId = u.matchId
-    s.log(`Нова гра: match ${u.matchId} (${u.rawGameState})`)
-  }
+  if (u.team !== null) myTeam = u.team
+  const inGame = (p: string): boolean => p === 'loading' || p === 'draft' || p === 'game'
+  // A new game starts when we leave the menu, or when Dota reports a different match id.
+  // Bot / local games have no match id, so the phase change is the reliable signal.
+  const enteredGame = inGame(u.phase) && !inGame(prev.phase) && prev.phase !== 'post'
+  const newMatchId = !!u.matchId && u.matchId !== prev.matchId
+  if (newMatchId) patch.matchId = u.matchId
+  else if (enteredGame) patch.matchId = null
   s.set(patch)
 
-  const lobbyIsFresh = Date.now() - lastLobbyAt < 5 * 60 * 1000
-  if (newMatch && !lobbyIsFresh) {
-    // Start with at least our own row; the lobby sources fill in the rest.
-    setRoster([], 'none')
-  } else if (u.heroId && u.heroId !== prev.myHeroId) {
+  if (newMatchId || enteredGame) {
+    s.log(`Нова гра${u.matchId ? `: match ${u.matchId}` : ' (без match id: бот/локальна гра)'} (${u.rawGameState})`)
+    serverSteamId = null
+    const lobbyIsFresh = Date.now() - lastLobbyAt < 5 * 60 * 1000
+    if (!lobbyIsFresh || s.state.rosterSource === 'manual') setRoster([], 'none')
+  }
+  if (inGame(u.phase) || u.phase === 'post') ensureMe()
+  if (u.heroId && u.heroId !== prev.myHeroId) {
     s.set({ roster: s.state.roster.map((p) => (p.isMe ? { ...p, heroId: u.heroId } : p)) })
+  }
+  if (u.team !== null && s.state.roster.some((p) => p.isMe && p.team !== u.team)) {
+    s.set({ roster: s.state.roster.map((p) => (p.isMe ? { ...p, team: u.team } : p)) })
   }
 
   if (prev.phase !== u.phase) {
     s.log(`Фаза: ${prev.phase} → ${u.phase}`)
     updateIconVisibility()
-    if (u.phase === 'menu') {
-      serverSteamId = null
-    }
   }
   scheduleRealtime()
 }
@@ -158,7 +184,10 @@ function onGsi(u: GsiUpdate): void {
 /** Steam Web API fallback: works once you are connected to the game server. */
 function scheduleRealtime(): void {
   const { phase, settings } = s.state
-  const active = (phase === 'draft' || phase === 'game' || phase === 'loading') && !!settings.steamApiKey && !!mySteamId
+  const active =
+    (phase === 'draft' || phase === 'game' || phase === 'loading') &&
+    !!settings.steamApiKey &&
+    (!!mySteamId || !!serverSteamId)
   if (!active) {
     if (realtimeTimer) clearInterval(realtimeTimer)
     realtimeTimer = null
@@ -171,16 +200,16 @@ function scheduleRealtime(): void {
 
 async function pollRealtime(): Promise<void> {
   const key = s.state.settings.steamApiKey
-  if (!key || !mySteamId) return
-  const matchKey = s.state.matchId ?? 'current'
+  if (!key) return
   try {
-    if (!serverSteamId || serverSteamId.matchKey !== matchKey) {
+    if (!serverSteamId) {
+      if (!mySteamId) return
       const id = await fetchServerSteamId(key, mySteamId)
       if (!id) return
-      serverSteamId = { matchKey, id }
+      serverSteamId = id
       s.log(`Steam: знайшов сервер гри ${id}`)
     }
-    const rt = await fetchRealtimeRoster(key, serverSteamId.id)
+    const rt = await fetchRealtimeRoster(key, serverSteamId)
     if (!rt) return
     if (s.state.rosterSource === 'steam-realtime' || s.state.roster.length < rt.players.length) {
       if (s.state.rosterSource !== 'steam-realtime') s.log(`Steam: отримав склад лобі (${rt.players.length} гравців)`)
@@ -252,7 +281,10 @@ async function setupDota(): Promise<void> {
     return
   }
   s.log(`Dota 2: ${dir}`)
-  if (!isGsiInstalled(dir, s.state.settings)) {
+  if (TEST_MODE) {
+    if (s.state.settings.gsiPort !== 53099) s.setSettings({ gsiPort: 53099 })
+    s.log('Тестовий режим: GSI конфіг у папку Dota не записується, порт 53099')
+  } else if (!isGsiInstalled(dir, s.state.settings)) {
     try {
       installGsiConfig(dir, s.state.settings)
       s.log('Встановлено конфіг Game State Integration (перезапусти Dota, якщо вона відкрита)')
@@ -264,12 +296,22 @@ async function setupDota(): Promise<void> {
 
   logs.removeAllListeners()
   logs.on('roster', (players: RosterPlayer[]) => {
-    const ids = players.map((p) => p.accountId).join(',')
-    const current = s.state.roster.map((p) => p.accountId).join(',')
-    if (ids === current) return
     lastLobbyAt = Date.now()
-    s.log(`Лог гри: знайдено лобі з ${players.length} гравців`)
-    setRoster(players, 'console-log')
+    const known = new Set(s.state.roster.map((p) => p.accountId))
+    const hasNew = players.some((p) => !known.has(p.accountId))
+    // Never replace a fuller roster (e.g. from Steam API) with a smaller one from the log.
+    if (hasNew && (s.state.rosterSource !== 'steam-realtime' || players.length >= s.state.roster.length)) {
+      s.log(`Лог гри: гравців у лобі ${players.length}`)
+      setRoster(players, 'console-log')
+    } else {
+      mergeHeroes(players)
+    }
+  })
+  logs.on('server', (id: string) => {
+    if (id === serverSteamId) return
+    serverSteamId = id
+    s.log(`Лог гри: сервер ${id}`)
+    scheduleRealtime()
   })
   logs.start(dir)
   s.set({ consoleLogFound: logs.anyFileExists() })
@@ -332,7 +374,16 @@ app.whenReady().then(async () => {
   if (!process.argv.includes('--hidden')) mainWin.once('ready-to-show', () => mainWin?.show())
 
   const { settings } = s.state
-  gsi.on('update', onGsi)
+  let lastRawSave = 0
+  gsi.on('update', (u: GsiUpdate, raw: unknown) => {
+    onGsi(u)
+    // Keep the latest raw payload for diagnostics (token stripped).
+    if (Date.now() - lastRawSave > 5000) {
+      lastRawSave = Date.now()
+      const { auth: _auth, ...rest } = raw as Record<string, unknown>
+      writeFile(join(app.getPath('userData'), 'last-gsi.json'), JSON.stringify(rest, null, 2), () => {})
+    }
+  })
   gsi.on('error', (e: Error) => s.log(`GSI сервер: ${e.message}`))
   gsi.start(settings.gsiPort, settings.gsiToken)
   registerHotkey(settings.hotkey)

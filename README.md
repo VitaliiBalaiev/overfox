@@ -43,6 +43,8 @@ npm run dev        # запуск з hot reload
 npm run dev:web    # тільки UI в браузері з фейковими даними
 npm run typecheck
 npm run dist       # зібрати інсталятор локально → release/
+# тестова копія поруч зі встановленою (порт 53099, не чіпає папку Dota):
+#   PowerShell: $env:OVERFOX_TEST=1; npm run dev
 ```
 
 Структура:

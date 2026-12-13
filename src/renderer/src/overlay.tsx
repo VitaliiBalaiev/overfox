@@ -75,7 +75,7 @@ export function sourceLabel(src: string): string {
     case 'manual':
       return 'ручний список'
     default:
-      return 'склад лобі невідомий'
+      return 'склад лобі не знайдено, показую тебе'
   }
 }
 

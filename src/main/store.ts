@@ -1,6 +1,6 @@
 import { app } from 'electron'
 import { EventEmitter } from 'node:events'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import type { AppState, Settings } from '../shared/types'
@@ -58,6 +58,13 @@ class Store extends EventEmitter {
       logs: []
     }
     this.persistSettings()
+    // Start a fresh diagnostics log when it grows past 2 MB.
+    try {
+      const f = join(app.getPath('userData'), 'overfox.log')
+      if (existsSync(f) && statSync(f).size > 2 * 1024 * 1024) writeFileSync(f, '')
+    } catch {
+      /* ignore */
+    }
   }
 
   set(patch: Partial<AppState>): void {
@@ -75,6 +82,11 @@ class Store extends EventEmitter {
   log(msg: string): void {
     const line = `${new Date().toLocaleTimeString()}  ${msg}`
     console.log(line)
+    try {
+      appendFileSync(join(app.getPath('userData'), 'overfox.log'), `${new Date().toISOString()}  ${msg}\n`)
+    } catch {
+      /* ignore */
+    }
     this.state.logs = [...this.state.logs.slice(-199), line]
     this.scheduleEmit()
   }

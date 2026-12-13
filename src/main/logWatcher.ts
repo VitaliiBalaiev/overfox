@@ -5,14 +5,20 @@ import type { RosterPlayer } from '../shared/types'
 
 /**
  * Tails Dota's own text logs (read-only):
- *  - console.log  — written when Dota is launched with the `-condebug` launch option
+ *  - console.log    — written when Dota is launched with the `-condebug` launch option
  *  - server_log.txt — older Dota builds wrote lobby info here
- * Looks for lobby lines listing players as `[U:1:<accountId>]`.
+ *
+ * Events:
+ *  - 'roster'  (players: RosterPlayer[])  players seen in the current game
+ *  - 'server'  (serverSteamId: string)    64-bit id of the game server we connected to
+ *  - 'reset'   ()                          the local game ended / a new one starts
  */
 export class LogWatcher extends EventEmitter {
   private timer: NodeJS.Timeout | null = null
   private offsets = new Map<string, number>()
+  private partial = new Map<string, string>()
   private files: string[] = []
+  private parser = new LogParser()
 
   start(dotaDir: string): void {
     this.stop()
@@ -20,8 +26,8 @@ export class LogWatcher extends EventEmitter {
     for (const f of this.files) {
       if (existsSync(f)) {
         const size = statSync(f).size
-        // Look back a bit so we catch a lobby line if the app starts mid-match.
-        this.offsets.set(f, Math.max(0, size - 256 * 1024))
+        // Look back a bit so we catch the current game if the app starts mid-match.
+        this.offsets.set(f, Math.max(0, size - 512 * 1024))
       }
     }
     this.timer = setInterval(() => this.poll(), 1000)
@@ -32,6 +38,7 @@ export class LogWatcher extends EventEmitter {
     if (this.timer) clearInterval(this.timer)
     this.timer = null
     this.offsets.clear()
+    this.partial.clear()
   }
 
   anyFileExists(): boolean {
@@ -44,7 +51,10 @@ export class LogWatcher extends EventEmitter {
         if (!existsSync(f)) continue
         const size = statSync(f).size
         let offset = this.offsets.get(f) ?? 0
-        if (size < offset) offset = 0 // file was truncated (new Dota session)
+        if (size < offset) {
+          offset = 0 // file was truncated: Dota restarted
+          this.partial.delete(f)
+        }
         if (size === offset) continue
         const len = Math.min(size - offset, 4 * 1024 * 1024)
         const buf = Buffer.alloc(len)
@@ -52,26 +62,129 @@ export class LogWatcher extends EventEmitter {
         readSync(fd, buf, 0, len, offset)
         closeSync(fd)
         this.offsets.set(f, offset + len)
-        for (const line of buf.toString('utf8').split(/\r?\n/)) {
-          const roster = parseLobbyLine(line)
-          if (roster) this.emit('roster', roster, line)
-        }
+
+        const text = (this.partial.get(f) ?? '') + buf.toString('utf8')
+        const lines = text.split(/\r?\n/)
+        this.partial.set(f, lines.pop() ?? '') // keep an unfinished last line for the next read
+        this.feed(lines)
       } catch {
         /* file locked or rotated; try again next tick */
       }
     }
   }
+
+  private feed(lines: string[]): void {
+    let rosterChanged = false
+    for (const line of lines) {
+      const r = this.parser.parse(line)
+      if (r.reset) {
+        if (rosterChanged) this.emit('roster', this.parser.roster())
+        rosterChanged = false
+        this.emit('reset')
+      }
+      if (r.server) this.emit('server', r.server)
+      if (r.lobby) this.emit('roster', r.lobby) // full lobby listing replaces everything
+      if (r.changed) rosterChanged = true
+    }
+    if (rosterChanged) this.emit('roster', this.parser.roster())
+  }
+}
+
+export interface ParseResult {
+  reset?: boolean
+  changed?: boolean
+  server?: string
+  lobby?: RosterPlayer[]
 }
 
 /**
- * Parses a line listing lobby members. Two known formats:
+ * Line-by-line parser, kept free of I/O so it can be tested on real log files.
+ *
+ * Known formats (all from Dota's own logs):
+ *  1. Player resource lines of the game server (present for local / lobby games hosted on this PC):
+ *       [Server] PR:SetConnectionState 0:[U:1:1002414158] DOTA_CONNECTION_STATE_CONNECTED ...
+ *       [Server] PR:SetSelectedHero 0:[U:1:1002414158] npc_dota_hero_drow_ranger(6)
+ *     "0:" is the player id: 0-4 Radiant, 5-9 Dire.
+ *  2. Name lines:  [Server] SV:  "Name<0><[U:1:1002414158]><>" STEAM USERID validated
+ *  3. Legacy lobby line with all slots: "... 0:[U:1:111] 1:[U:1:222] ... 9:[U:1:999]"
+ *  4. Client connecting to a game server: "Connected to '=[A:1:123456:7890]'" → server steam id.
+ */
+export class LogParser {
+  private players = new Map<number, RosterPlayer>()
+
+  roster(): RosterPlayer[] {
+    return [...this.players.values()].sort((a, b) => (a.slot ?? 99) - (b.slot ?? 99))
+  }
+
+  parse(line: string): ParseResult {
+    if (
+      line.includes("entering state 'DOTA_GAMERULES_STATE_INIT'") ||
+      line.includes('Server shutting down')
+    ) {
+      this.players.clear()
+      return { reset: true }
+    }
+
+    const server = line.match(/\[A:1:(\d+):(\d+)\]/)
+    if (server && /connect/i.test(line)) {
+      // SteamID64 = universe(1) << 56 | type(4 = anon game server) << 52 | instance << 32 | account
+      const id = (1n << 56n) | (4n << 52n) | (BigInt(server[2]) << 32n) | BigInt(server[1])
+      return { server: id.toString() }
+    }
+
+    if (!line.includes('[U:1:')) return {}
+
+    const lobby = parseLobbyLine(line)
+    if (lobby) {
+      this.players.clear()
+      for (const p of lobby) this.players.set(p.accountId, p)
+      return { lobby }
+    }
+
+    const pr = line.match(/PR:(\w+) (\d{1,2}):\[U:1:(\d+)\](.*)$/)
+    if (pr) {
+      const [, , slotStr, idStr, rest] = pr
+      const changed = this.upsert(Number(idStr), Number(slotStr))
+      if (pr[1] === 'SetSelectedHero') {
+        const hero = rest.match(/\((\d+)\)/)
+        const p = this.players.get(Number(idStr))
+        if (hero && p && p.heroId !== Number(hero[1])) {
+          p.heroId = Number(hero[1])
+          return { changed: true }
+        }
+      }
+      return { changed }
+    }
+
+    const sv = line.match(/"(.+)<(\d{1,2})><\[U:1:(\d+)\]><[^>]*>"/)
+    if (sv) {
+      const changed = this.upsert(Number(sv[3]), Number(sv[2]))
+      const p = this.players.get(Number(sv[3]))!
+      if (p.name !== sv[1]) {
+        p.name = sv[1]
+        return { changed: true }
+      }
+      return { changed }
+    }
+    return {}
+  }
+
+  private upsert(accountId: number, slot: number): boolean {
+    if (!accountId || slot > 23) return false
+    const existing = this.players.get(accountId)
+    const team = slot < 5 ? 0 : slot < 10 ? 1 : null
+    if (existing && existing.slot === slot) return false
+    this.players.set(accountId, { ...(existing ?? { heroId: null }), accountId, slot, team })
+    return true
+  }
+}
+
+/**
+ * Legacy format: one line listing lobby members.
  *   "... 0:[U:1:111] 1:[U:1:222] ... 9:[U:1:999] ..."  (slot-indexed, slots 0-4 Radiant, 5-9 Dire)
- *   any line containing >= 5 distinct "[U:1:N]" ids (team unknown)
- * Returns null for lines that do not look like a lobby listing.
+ *   or any line with >= 5 distinct "[U:1:N]" ids (team unknown)
  */
 export function parseLobbyLine(line: string): RosterPlayer[] | null {
-  if (!line.includes('[U:1:')) return null
-
   const slotted = [...line.matchAll(/(\d{1,2}):\[U:1:(\d+)\]/g)]
   if (slotted.length >= 5) {
     const seen = new Set<number>()
