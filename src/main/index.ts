@@ -1,7 +1,7 @@
 import { app, BrowserWindow, globalShortcut, ipcMain, Menu, shell, Tray } from 'electron'
 import { writeFile } from 'node:fs'
 import { join } from 'node:path'
-import type { MainTab, RosterPlayer, RosterSource, Settings } from '../shared/types'
+import type { MainTab, PanelRect, RosterPlayer, RosterSource, Settings } from '../shared/types'
 import { findDotaDir, installGsiConfig, isGsiInstalled } from './dota'
 import { GsiServer, type GsiUpdate } from './gsi'
 import { LogWatcher } from './logWatcher'
@@ -9,7 +9,7 @@ import { fetchRealtimeRoster, fetchServerSteamId, getSteamInfo } from './steamRe
 import { ANONYMOUS_ID, getHeroes, getPlayerStats } from './stats'
 import { store } from './store'
 import { checkForUpdates, initUpdater, installUpdate } from './updater'
-import { createMainWindow, createOverlayWindow, iconPath } from './windows'
+import { createMainWindow, createOverlayWindow, iconPath, OverlayMouse } from './windows'
 
 const STEAM64_BASE = 76561197960265728n
 
@@ -26,6 +26,7 @@ if (!app.requestSingleInstanceLock()) {
 
 let mainWin: BrowserWindow | null = null
 let overlayWin: BrowserWindow | null = null
+let overlayMouse: OverlayMouse | null = null
 let tray: Tray | null = null
 const gsi = new GsiServer()
 const logs = new LogWatcher()
@@ -262,19 +263,19 @@ async function pollRealtime(): Promise<void> {
 
 /**
  * The overlay window is visible only while the panel is open (hotkey / tray).
- * Every open and close forces click-through back on: if the panel was closed with the
- * hotkey while the cursor was over it, the renderer never gets a mouseleave, and a
- * transparent full-screen window that still catches the mouse would swallow game clicks.
+ * Closing forces click-through back on: a transparent full-screen window that still
+ * catches the mouse would swallow game clicks.
  */
 function togglePanel(open?: boolean): void {
   const next = open ?? !s.state.panelOpen
   s.set({ panelOpen: next })
   if (!overlayWin || overlayWin.isDestroyed()) return
-  overlayWin.setIgnoreMouseEvents(true, { forward: true })
   if (next) {
     overlayWin.showInactive()
     overlayWin.setAlwaysOnTop(true, 'screen-saver')
+    overlayMouse?.start()
   } else {
+    overlayMouse?.stop()
     overlayWin.hide()
   }
 }
@@ -375,10 +376,7 @@ async function setupDota(): Promise<void> {
 
 function setupIpc(): void {
   ipcMain.handle('state:get', () => s.state)
-  ipcMain.on('overlay:interactive', (_e, interactive: boolean) => {
-    // A late mouseenter after the panel closed must not make the window catch clicks again.
-    overlayWin?.setIgnoreMouseEvents(!(interactive && s.state.panelOpen), { forward: true })
-  })
+  ipcMain.on('overlay:rect', (_e, rect: PanelRect | null) => overlayMouse?.setRect(rect))
   ipcMain.on('panel:toggle', (_e, open?: boolean) => togglePanel(open))
   ipcMain.handle('settings:save', (_e, patch: Partial<Settings>) => {
     const before = s.state.settings
@@ -430,6 +428,7 @@ app.whenReady().then(async () => {
 
   mainWin = createMainWindow()
   overlayWin = createOverlayWindow()
+  overlayMouse = new OverlayMouse(overlayWin)
   buildTray()
   if (!process.argv.includes('--hidden')) mainWin.once('ready-to-show', () => mainWin?.show())
 

@@ -1,29 +1,44 @@
-import { StrictMode } from 'react'
+import { StrictMode, useLayoutEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MatchTable, sourceLabel } from './components/MatchTable'
 import { FoxLogo } from './components/FoxLogo'
 import { api, useAppState } from './lib'
 import './styles.css'
 
-/** Mouse over the panel → overlay catches clicks; everywhere else clicks go to Dota. */
-const interactive = {
-  onMouseEnter: () => api.setInteractive(true),
-  onMouseLeave: () => api.setInteractive(false)
+/** Tells the main process where the panel is: clicks there go to the panel, everywhere else to Dota. */
+function usePanelRect(open: boolean) {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!open || !el) return
+    const report = (): void => {
+      const { x, y, width, height } = el.getBoundingClientRect()
+      api.setPanelRect({ x, y, width, height })
+    }
+    report()
+    const observer = new ResizeObserver(report)
+    observer.observe(el)
+    window.addEventListener('resize', report)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', report)
+      api.setPanelRect(null)
+    }
+  }, [open])
+  return ref
 }
 
 /** Panel drawn over the game. Opened and closed only with the hotkey (or the tray menu). */
 function Overlay() {
   const state = useAppState()
+  const panelRef = usePanelRect(!!state?.panelOpen)
   if (!state || !state.panelOpen) return null
 
-  const close = () => {
-    api.setInteractive(false)
-    api.togglePanel(false)
-  }
+  const close = () => api.togglePanel(false)
 
   return (
     <div className="overlay-root">
-      <div className="panel" {...interactive}>
+      <div className="panel" ref={panelRef}>
         <header className="panel-head">
           <div className="brand">
             <FoxLogo size={22} />

@@ -8,7 +8,7 @@ const api: OverfoxApi = {
     ipcRenderer.on('state', listener)
     return () => ipcRenderer.removeListener('state', listener)
   },
-  setInteractive: (interactive) => ipcRenderer.send('overlay:interactive', interactive),
+  setPanelRect: (rect) => ipcRenderer.send('overlay:rect', rect),
   togglePanel: (open) => ipcRenderer.send('panel:toggle', open),
   saveSettings: (patch: Partial<Settings>) => ipcRenderer.invoke('settings:save', patch),
   installGsi: () => ipcRenderer.invoke('gsi:install'),

@@ -124,7 +124,7 @@ export function createMockApi(): OverfoxApi {
       listeners.add(cb)
       return () => listeners.delete(cb)
     },
-    setInteractive: () => {},
+    setPanelRect: () => {},
     togglePanel: (open) => set({ panelOpen: open ?? !state.panelOpen }),
     saveSettings: async (patch) => set({ settings: { ...state.settings, ...patch } }),
     installGsi: async () => {},
