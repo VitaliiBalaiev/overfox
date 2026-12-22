@@ -56,8 +56,17 @@ function fakeStats(accountId: number, i: number): PlayerStats {
             deaths: Math.round(r() * 10),
             assists: Math.round(r() * 20),
             startTime: Date.now() / 1000 - k * 9000 - 3000,
-            duration: 1800 + Math.round(r() * 1500)
+            duration: 1800 + Math.round(r() * 1500),
+            role: (['carry', 'mid', 'offlane', 'soft-support', 'hard-support', 'core', 'support', null] as const)[k % 8]
           })),
+    // 1001 + 1002 are a party, 1003 met 1002 once, 1006 (enemy now) played with 1002
+    month: Array.from({ length: 12 }, (_, k) => ({
+      matchId: 8000000000 + k,
+      startTime: Date.now() / 1000 - k * 9000 - 3000,
+      win: k % 3 !== 0,
+      partySize: accountId === 1001 || accountId === 1002 ? 2 : 1,
+      mates: accountId === 1002 ? [...(k < 9 ? [1001] : []), ...(k === 4 ? [1003] : []), ...(k > 9 ? [1006] : [])] : accountId === 1001 && k < 9 ? [1002] : []
+    })),
     fetchedAt: Date.now()
   }
 }

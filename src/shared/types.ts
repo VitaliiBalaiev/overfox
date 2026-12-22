@@ -31,6 +31,19 @@ export interface HeroStat {
   win: number
 }
 
+/** 'core' / 'support' when the match is not parsed yet and the lane is unknown */
+export type Role = 'carry' | 'mid' | 'offlane' | 'soft-support' | 'hard-support' | 'core' | 'support'
+
+/** One match of the last 30 days, kept only to find out who plays together */
+export interface MonthMatch {
+  matchId: number
+  startTime: number
+  win: boolean
+  partySize: number | null
+  /** account ids on the same team (players with private data are missing) */
+  mates: number[]
+}
+
 export interface RecentMatch {
   matchId: number
   heroId: number
@@ -40,6 +53,7 @@ export interface RecentMatch {
   assists: number
   startTime: number
   duration: number
+  role: Role | null
 }
 
 export interface PlayerStats {
@@ -53,6 +67,7 @@ export interface PlayerStats {
   topHeroes: HeroStat[] // last 180 days, sorted by games
   heroStats: Record<number, HeroStat> // all heroes, last 180 days
   recent: RecentMatch[]
+  month: MonthMatch[] // last 30 days
   fetchedAt: number
 }
 

@@ -6,6 +6,7 @@ A stats overlay for **Dota 2**, in the spirit of Porofessor for League of Legend
 - most played heroes and their winrate on them;
 - winrate on the hero they picked **this game**;
 - **recent games** (win/loss, hero, KDA);
+- click a player to expand their **recent matches** (KDA, duration, role) and **who in this lobby they played with** over the last 30 days;
 - rank.
 
 The panel opens and closes with **`Alt+Shift+D`** (configurable). Nothing is drawn over the game while it is closed.
@@ -33,6 +34,8 @@ The overlay is a separate transparent window on top of the game (like Discord or
 5. Restart Dota and press `Alt+Shift+D` in a match.
 
 **Updates are automatic:** Overfox checks GitHub Releases on start and every 3 hours, downloads new versions in the background and installs them on the next restart.
+
+Roles and parties are estimates. The role comes from the lane and last hits (only core/support until OpenDota parses the match). "Likely party" means two players on the same team now who were in a party together in at least two games and in at least half of their shared games of the last 30 days.
 
 Players who have *Expose Public Match Data* turned off in Dota show up as private — nobody has their stats.
 

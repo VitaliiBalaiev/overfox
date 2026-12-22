@@ -44,6 +44,10 @@ export function wrClass(wr: number | null): string {
   return 'wr-bad'
 }
 
+export function formatDuration(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
+}
+
 export function timeAgo(unixSeconds: number): string {
   const diff = Date.now() / 1000 - unixSeconds
   if (diff < 3600) return `${Math.max(1, Math.round(diff / 60))} min ago`

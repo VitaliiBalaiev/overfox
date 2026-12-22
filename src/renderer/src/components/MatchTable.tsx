@@ -1,4 +1,7 @@
+import { useMemo, useState } from 'react'
+import { findTeammates, type TeammateLink } from '../../../shared/party'
 import type { AppState, HeroInfo, RosterPlayer, RosterSource, StatsEntry, SteamInfo, WinLoss } from '../../../shared/types'
+import { PlayerDetails } from './PlayerDetails'
 import { api, rankName, timeAgo, winrate, wrClass } from '../lib'
 
 export function sourceLabel(src: RosterSource): string {
@@ -14,7 +17,7 @@ export function sourceLabel(src: RosterSource): string {
   }
 }
 
-function HeroImg({ hero, size = 'sm', title }: { hero?: HeroInfo; size?: 'sm' | 'md'; title?: string }) {
+export function HeroImg({ hero, size = 'sm', title }: { hero?: HeroInfo; size?: 'sm' | 'md'; title?: string }) {
   if (!hero) return <div className={`hero hero-${size} hero-empty`} title={title ?? 'Not picked yet'} />
   return <img className={`hero hero-${size}`} src={hero.img} alt={hero.name} title={title ?? hero.name} draggable={false} />
 }
@@ -52,7 +55,18 @@ function SteamFacts({ steam }: { steam?: SteamInfo }) {
   )
 }
 
-function PlayerRow({ player, entry, heroes, steam }: { player: RosterPlayer; entry?: StatsEntry; heroes: AppState['heroes']; steam?: SteamInfo }) {
+interface PlayerRowProps {
+  player: RosterPlayer
+  entry?: StatsEntry
+  heroes: AppState['heroes']
+  steam?: SteamInfo
+  teammates: TeammateLink[]
+  nameOf: (accountId: number) => string
+}
+
+function PlayerRow({ player, entry, heroes, steam, teammates, nameOf }: PlayerRowProps) {
+  const [open, setOpen] = useState(false)
+  const party = teammates.filter((t) => t.likelyParty)
   const current = player.heroId ? heroes[player.heroId] : undefined
   const data = entry?.status === 'ready' ? entry.data : null
   const heroStat = data && player.heroId ? data.heroStats[player.heroId] : undefined
@@ -60,98 +74,134 @@ function PlayerRow({ player, entry, heroes, steam }: { player: RosterPlayer; ent
   const profileUrl = `https://www.opendota.com/players/${player.accountId}`
 
   return (
-    <div className={`row ${player.isMe ? 'row-me' : ''}`}>
-      <div className="cell-hero">
-        <HeroImg hero={current} size="md" />
-      </div>
-
-      <div className="cell-player">
-        {data?.avatar ? <img className="avatar" src={data.avatar} alt="" draggable={false} /> : <div className="avatar" />}
-        <div className="player-meta">
-          <button className="link name" onClick={() => api.openExternal(profileUrl)} title="Open profile on OpenDota">
-            {data?.name ?? player.name ?? `#${player.accountId}`}
-            {player.isMe && <span className="tag">you</span>}
-          </button>
-          <span className="muted small">
-            {data ? rankName(data.rankTier, data.leaderboardRank) : entry?.status === 'error' ? 'error' : '…'}
-          </span>
-          <SteamFacts steam={steam} />
+    <div className={`player ${player.isMe ? 'row-me' : ''} ${open ? 'open' : ''}`}>
+      <div
+        className="row row-click"
+        onClick={(e) => {
+          // Links and match tiles inside the row keep their own action.
+          if (!(e.target as HTMLElement).closest('button')) setOpen(!open)
+        }}
+      >
+        <button className="chevron" aria-expanded={open} aria-label="Recent matches and party" onClick={() => setOpen(!open)}>
+          ›
+        </button>
+        <div className="cell-hero">
+          <HeroImg hero={current} size="md" />
         </div>
-      </div>
 
-      {entry?.status === 'loading' || !entry ? (
-        <div className="cell-wide muted">Loading stats…</div>
-      ) : entry.status === 'error' ? (
-        <div className="cell-wide error">Could not load stats: {entry.error}</div>
-      ) : data!.isPrivate ? (
-        <div className="cell-wide muted private">
-          🔒 Match history is private ("Expose Public Match Data" is off) — no winrates or heroes anywhere.
-          {steam?.dotaHours != null && (
-            <>
-              {' '}
-              Steam: <b>{steam.dotaHours.toLocaleString('en-US')} h</b> in Dota
-              {steam.dotaHours2w ? <>, {steam.dotaHours2w} h in the last 2 weeks</> : null}.
-            </>
-          )}
+        <div className="cell-player">
+          {data?.avatar ? <img className="avatar" src={data.avatar} alt="" draggable={false} /> : <div className="avatar" />}
+          <div className="player-meta">
+            <button className="link name" onClick={() => api.openExternal(profileUrl)} title="Open profile on OpenDota">
+              {data?.name ?? player.name ?? `#${player.accountId}`}
+              {player.isMe && <span className="tag">you</span>}
+            </button>
+            {party.length > 0 && (
+              <span className="party-line tiny" title="Same team now and often in a party over the last 30 days">
+                Party: {party.map((t) => nameOf(t.accountId)).join(', ')}
+              </span>
+            )}
+            <span className="muted small">
+              {data ? rankName(data.rankTier, data.leaderboardRank) : entry?.status === 'error' ? 'error' : '…'}
+            </span>
+            <SteamFacts steam={steam} />
+          </div>
         </div>
-      ) : (
-        <>
-          <Wr wl={data!.wl.d7} label="7 days" />
-          <Wr wl={data!.wl.d30} label="30 days" />
-          <Wr wl={data!.wl.d180} label="6 months" />
 
-          <div className="cell-on-hero">
-            {current ? (
-              heroStat ? (
-                <>
-                  <span className={`wr ${wrClass(heroWr)}`}>{heroWr}%</span>
-                  <span className="muted small">{heroStat.games} games</span>
-                </>
-              ) : (
-                <span className="muted small">first game in 6 mo.</span>
-              )
-            ) : (
-              <span className="muted small">—</span>
+        {entry?.status === 'loading' || !entry ? (
+          <div className="cell-wide muted">Loading stats…</div>
+        ) : entry.status === 'error' ? (
+          <div className="cell-wide error">Could not load stats: {entry.error}</div>
+        ) : data!.isPrivate ? (
+          <div className="cell-wide muted private">
+            🔒 Match history is private ("Expose Public Match Data" is off) — no winrates or heroes anywhere.
+            {steam?.dotaHours != null && (
+              <>
+                {' '}
+                Steam: <b>{steam.dotaHours.toLocaleString('en-US')} h</b> in Dota
+                {steam.dotaHours2w ? <>, {steam.dotaHours2w} h in the last 2 weeks</> : null}.
+              </>
             )}
           </div>
+        ) : (
+          <>
+            <Wr wl={data!.wl.d7} label="7 days" />
+            <Wr wl={data!.wl.d30} label="30 days" />
+            <Wr wl={data!.wl.d180} label="6 months" />
 
-          <div className="cell-top">
-            {data!.topHeroes.slice(0, 5).map((h) => {
-              const wr = winrate(h)
-              return (
-                <div className="top-hero" key={h.heroId}>
-                  <HeroImg hero={heroes[h.heroId]} title={`${heroes[h.heroId]?.name ?? h.heroId}: ${h.games} games, ${wr}% WR`} />
-                  <span className={`small ${wrClass(wr)}`}>{wr}%</span>
-                  <span className="muted tiny">{h.games}</span>
-                </div>
-              )
-            })}
-          </div>
+            <div className="cell-on-hero">
+              {current ? (
+                heroStat ? (
+                  <>
+                    <span className={`wr ${wrClass(heroWr)}`}>{heroWr}%</span>
+                    <span className="muted small">{heroStat.games} games</span>
+                  </>
+                ) : (
+                  <span className="muted small">first game in 6 mo.</span>
+                )
+              ) : (
+                <span className="muted small">—</span>
+              )}
+            </div>
 
-          <div className="cell-recent">
-            {data!.recent.slice(0, 10).map((m) => (
-              <button
-                key={m.matchId}
-                className={`recent ${m.win ? 'win' : 'loss'}`}
-                title={`${heroes[m.heroId]?.name ?? ''} — ${m.win ? 'Win' : 'Loss'}, ${m.kills}/${m.deaths}/${m.assists}, ${timeAgo(m.startTime)}`}
-                onClick={() => api.openExternal(`https://www.opendota.com/matches/${m.matchId}`)}
-              >
-                <HeroImg hero={heroes[m.heroId]} title="" />
-              </button>
-            ))}
-          </div>
-        </>
-      )}
+            <div className="cell-top">
+              {data!.topHeroes.slice(0, 5).map((h) => {
+                const wr = winrate(h)
+                return (
+                  <div className="top-hero" key={h.heroId}>
+                    <HeroImg hero={heroes[h.heroId]} title={`${heroes[h.heroId]?.name ?? h.heroId}: ${h.games} games, ${wr}% WR`} />
+                    <span className={`small ${wrClass(wr)}`}>{wr}%</span>
+                    <span className="muted tiny">{h.games}</span>
+                  </div>
+                )
+              })}
+            </div>
+
+            <div className="cell-recent">
+              {data!.recent.slice(0, 10).map((m) => (
+                <button
+                  key={m.matchId}
+                  className={`recent ${m.win ? 'win' : 'loss'}`}
+                  title={`${heroes[m.heroId]?.name ?? ''} — ${m.win ? 'Win' : 'Loss'}, ${m.kills}/${m.deaths}/${m.assists}, ${timeAgo(m.startTime)}`}
+                  onClick={() => api.openExternal(`https://www.opendota.com/matches/${m.matchId}`)}
+                >
+                  <HeroImg hero={heroes[m.heroId]} title="" />
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+      {open && <PlayerDetails data={data} loading={!entry || entry.status === 'loading'} heroes={heroes} teammates={teammates} nameOf={nameOf} />}
     </div>
   )
 }
 
 function TeamBlock({ title, className, players, state }: { title: string; className: string; players: RosterPlayer[]; state: AppState }) {
+  // Matching up everyone's last 30 days is only worth redoing when the lobby or the stats change.
+  const statsKey = state.roster
+    .map((p) => {
+      const e = state.stats[p.accountId]
+      return `${p.accountId}:${p.team}:${e?.status === 'ready' ? e.data.fetchedAt : ''}`
+    })
+    .join()
+  const teammates = useMemo(() => {
+    const statsOf = (id: number) => {
+      const e = state.stats[id]
+      return e?.status === 'ready' ? e.data : undefined
+    }
+    return new Map(state.roster.map((p) => [p.accountId, findTeammates(p, state.roster, statsOf)]))
+  }, [statsKey])
+  const nameOf = (id: number): string => {
+    const e = state.stats[id]
+    return (e?.status === 'ready' ? e.data.name : state.roster.find((p) => p.accountId === id)?.name) ?? `#${id}`
+  }
   if (players.length === 0) return null
   return (
     <section className="team">
       <h3 className={className}>{title}</h3>
       <div className="row row-head">
+        <div />
         <div className="cell-hero">Hero</div>
         <div className="cell-player">Player</div>
         <div className="wr-cell">7 days</div>
@@ -162,7 +212,15 @@ function TeamBlock({ title, className, players, state }: { title: string; classN
         <div className="cell-recent">Recent games</div>
       </div>
       {players.map((p) => (
-        <PlayerRow key={p.accountId} player={p} entry={state.stats[p.accountId]} heroes={state.heroes} steam={state.steam[p.accountId]} />
+        <PlayerRow
+          key={p.accountId}
+          player={p}
+          entry={state.stats[p.accountId]}
+          heroes={state.heroes}
+          steam={state.steam[p.accountId]}
+          teammates={teammates.get(p.accountId) ?? []}
+          nameOf={nameOf}
+        />
       ))}
     </section>
   )
