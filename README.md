@@ -6,6 +6,7 @@ A stats overlay for **Dota 2**, in the spirit of Porofessor for League of Legend
 - most played heroes and their winrate on them;
 - winrate on the hero they picked **this game**;
 - **recent games** (win/loss, hero, KDA);
+- the **Recent games** tab lists your last matches; click one to see the same stats for its players;
 - click a player to expand their **recent matches** (KDA, duration, role) and **who in this lobby they played with** over the last 30 days;
 - rank.
 

@@ -18,6 +18,8 @@ export interface RosterPlayer {
   heroId: number | null
   name?: string
   isMe?: boolean
+  /** result of this player in a finished match */
+  kda?: { kills: number; deaths: number; assists: number }
 }
 
 export interface WinLoss {
@@ -111,6 +113,29 @@ export type UpdateStatus =
   | { state: 'none' }
   | { state: 'error'; message: string }
 
+/** The user's own last matches */
+export interface History {
+  status: 'idle' | 'loading' | 'ready'
+  error: string | null
+  games: RecentMatch[]
+}
+
+export interface MatchInfo {
+  radiantWin: boolean | null
+  radiantScore: number
+  direScore: number
+  duration: number
+  startTime: number
+  roster: RosterPlayer[]
+}
+
+/** Finished match opened on the Recent games tab; `info` is null while it loads */
+export interface ViewedMatch {
+  matchId: number
+  info: MatchInfo | null
+  error: string | null
+}
+
 export interface AppState {
   version: string
   dotaPath: string | null
@@ -129,6 +154,8 @@ export interface AppState {
   stats: Record<number, StatsEntry>
   steam: Record<number, SteamInfo>
   heroes: Record<number, HeroInfo>
+  history: History
+  viewedMatch: ViewedMatch | null
   panelOpen: boolean
   settings: Settings
   /** set when settings.json could not be written (settings then live only until restart) */
@@ -137,7 +164,7 @@ export interface AppState {
   logs: string[]
 }
 
-export type MainTab = 'match' | 'settings' | 'log'
+export type MainTab = 'match' | 'history' | 'settings' | 'log'
 
 export interface PanelRect {
   x: number
@@ -156,6 +183,9 @@ export interface OverfoxApi {
   installGsi(): Promise<void>
   loadManualPlayers(): Promise<void>
   refreshStats(): Promise<void>
+  loadHistory(force?: boolean): Promise<void>
+  openMatch(matchId: number): Promise<void>
+  closeMatch(): void
   checkForUpdates(): Promise<void>
   installUpdate(): void
   openExternal(url: string): void

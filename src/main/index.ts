@@ -2,11 +2,11 @@ import { app, BrowserWindow, globalShortcut, ipcMain, Menu, shell, Tray } from '
 import { writeFile } from 'node:fs'
 import { join } from 'node:path'
 import type { MainTab, PanelRect, RosterPlayer, RosterSource, Settings } from '../shared/types'
-import { findDotaDir, installGsiConfig, isGsiInstalled } from './dota'
+import { findDotaDir, findSteamAccountId, installGsiConfig, isGsiInstalled } from './dota'
 import { GsiServer, type GsiUpdate } from './gsi'
 import { LogWatcher } from './logWatcher'
 import { fetchRealtimeRoster, fetchServerSteamId, getSteamInfo } from './steamRealtime'
-import { ANONYMOUS_ID, getHeroes, getPlayerStats } from './stats'
+import { ANONYMOUS_ID, getHeroes, getMatch, getPlayerStats } from './stats'
 import { store } from './store'
 import { checkForUpdates, initUpdater, installUpdate } from './updater'
 import { createMainWindow, createOverlayWindow, iconPath, OverlayMouse } from './windows'
@@ -20,9 +20,9 @@ const STEAM64_BASE = 76561197960265728n
 const TEST_MODE = process.env.OVERFOX_TEST === '1'
 if (TEST_MODE) app.setPath('userData', join(app.getPath('temp'), 'overfox-test'))
 
-if (!app.requestSingleInstanceLock()) {
-  app.quit()
-}
+// Already running (the shortcut was clicked again): that instance shows its window, see 'second-instance'.
+// exit() and not quit(): quit() would first let this copy go through the whole startup below.
+if (!app.requestSingleInstanceLock()) app.exit(0)
 
 let mainWin: BrowserWindow | null = null
 let overlayWin: BrowserWindow | null = null
@@ -57,6 +57,7 @@ function setRoster(players: RosterPlayer[], source: RosterSource): void {
   for (const p of merged) if (p.isMe && p.team == null) p.team = myTeam
   s.log(`Roster (${source}): ${merged.map((p) => `${p.accountId}${p.isMe ? '*' : ''}`).join(', ') || 'empty'}`)
   s.set({ roster: merged, rosterSource: source })
+  pruneStats()
   void loadStats(merged.map((p) => p.accountId))
   void loadSteamInfo(merged.map((p) => p.accountId))
 }
@@ -105,12 +106,58 @@ async function loadStats(ids: number[], force = false): Promise<void> {
       s.set({ stats: { ...s.state.stats, [id]: { status: 'loading' } } })
       try {
         const data = await getPlayerStats(id, key, force)
+        if (!s.state.stats[id]) return // no longer on screen, see pruneStats
         s.set({ stats: { ...s.state.stats, [id]: { status: 'ready', data } } })
       } catch (e) {
+        if (!s.state.stats[id]) return
         s.set({ stats: { ...s.state.stats, [id]: { status: 'error', error: String((e as Error).message ?? e) } } })
       }
     })
   )
+}
+
+/** The whole state goes to the windows on every change, so keep stats only for players on screen. */
+function pruneStats(): void {
+  const shown = new Set([...s.state.roster, ...(s.state.viewedMatch?.info?.roster ?? [])].map((p) => p.accountId))
+  s.set({ stats: Object.fromEntries(Object.entries(s.state.stats).filter(([id]) => shown.has(Number(id)))) })
+}
+
+// ---------------------------------------------------------------- my recent matches
+
+let historyAt = 0
+
+async function loadHistory(force = false): Promise<void> {
+  if (s.state.history.status === 'loading') return
+  if (!force && Date.now() - historyAt < 2 * 60_000) return
+  s.set({ history: { ...s.state.history, status: 'loading', error: null } })
+  try {
+    if (!s.state.myAccountId) s.set({ myAccountId: await findSteamAccountId() })
+    const me = s.state.myAccountId
+    if (!me) throw new Error('Sign in to Steam first, so Overfox knows whose matches to show')
+    const { recent } = await getPlayerStats(me, s.state.settings.openDotaApiKey, true)
+    historyAt = Date.now()
+    s.set({ history: { status: 'ready', error: null, games: recent } })
+  } catch (e) {
+    s.set({ history: { ...s.state.history, status: 'ready', error: (e as Error).message } })
+  }
+}
+
+/** Opens a finished match: same stats for its players as in a live game. */
+async function openMatch(matchId: number): Promise<void> {
+  s.set({ viewedMatch: { matchId, info: null, error: null } })
+  const isCurrent = (): boolean => s.state.viewedMatch?.matchId === matchId
+  try {
+    const raw = await getMatch(matchId, s.state.settings.openDotaApiKey)
+    if (!isCurrent()) return
+    const info = { ...raw, roster: raw.roster.map((p) => ({ ...p, isMe: p.accountId === s.state.myAccountId })) }
+    s.set({ viewedMatch: { matchId, info, error: null } })
+    pruneStats()
+    const ids = info.roster.map((p) => p.accountId).filter((id) => id > 0)
+    void loadSteamInfo(ids)
+    await loadStats(ids)
+  } catch (e) {
+    if (isCurrent()) s.set({ viewedMatch: { matchId, info: null, error: (e as Error).message } })
+  }
 }
 
 function parseManualPlayers(text: string): number[] {
@@ -399,6 +446,12 @@ function setupIpc(): void {
     s.set({ steam: {} })
     void loadSteamInfo(ids)
     return loadStats(ids, true)
+  })
+  ipcMain.handle('history:load', (_e, force?: boolean) => loadHistory(force))
+  ipcMain.handle('match:open', (_e, matchId: number) => openMatch(Number(matchId)))
+  ipcMain.on('match:close', () => {
+    s.set({ viewedMatch: null })
+    pruneStats()
   })
   ipcMain.handle('update:check', () => checkForUpdates())
   ipcMain.on('update:install', () => installUpdate())

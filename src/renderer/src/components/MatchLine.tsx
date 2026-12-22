@@ -1,0 +1,31 @@
+import type { HeroInfo, RecentMatch } from '../../../shared/types'
+import { formatDuration, timeAgo } from '../lib'
+import { HeroImg } from './MatchTable'
+import { RoleIcon } from './RoleIcon'
+
+interface Props {
+  match: RecentMatch
+  hero?: HeroInfo
+  title: string
+  onClick: () => void
+  /** who they played with */
+  children?: React.ReactNode
+}
+
+/** One finished match of a player as a clickable line. */
+export function MatchLine({ match: m, hero, title, onClick, children }: Props) {
+  return (
+    <button className={`match-line ${m.win ? 'win' : 'loss'}`} title={title} onClick={onClick}>
+      <HeroImg hero={hero} />
+      <span className="ellipsis">{hero?.name ?? 'Unknown hero'}</span>
+      <span className="result">{m.win ? 'Win' : 'Loss'}</span>
+      <span>
+        {m.kills} / {m.deaths} / {m.assists}
+      </span>
+      <span>{formatDuration(m.duration)}</span>
+      <RoleIcon role={m.role} />
+      <span className="ellipsis small party-line">{children}</span>
+      <span className="muted small">{timeAgo(m.startTime)}</span>
+    </button>
+  )
+}

@@ -14,6 +14,12 @@ function regQuery(key: string, value: string): Promise<string | null> {
   })
 }
 
+/** Account id of the user signed in to Steam, so we know who "me" is before Dota starts. */
+export async function findSteamAccountId(): Promise<number | null> {
+  const id = Number(await regQuery('HKCU\\Software\\Valve\\Steam\\ActiveProcess', 'ActiveUser')) // "0x3bbf..."
+  return id > 0 ? id : null
+}
+
 /** Finds `<library>/steamapps/common/dota 2 beta/game/dota`. Touches nothing, only reads. */
 export async function findDotaDir(): Promise<string | null> {
   const candidates: string[] = []

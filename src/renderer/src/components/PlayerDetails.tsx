@@ -1,8 +1,7 @@
 import type { TeammateLink } from '../../../shared/party'
 import type { AppState, PlayerStats } from '../../../shared/types'
-import { api, formatDuration, timeAgo } from '../lib'
-import { HeroImg } from './MatchTable'
-import { RoleIcon } from './RoleIcon'
+import { api, timeAgo } from '../lib'
+import { MatchLine } from './MatchLine'
 
 interface Props {
   data: PlayerStats | null
@@ -35,7 +34,7 @@ export function PlayerDetails({ data, loading, heroes, teammates, nameOf }: Prop
               <li key={t.accountId}>
                 <b>{nameOf(t.accountId)}</b>
                 {t.likelyParty && <span className="tag tag-party">likely party</span>}
-                {!t.sameTeamNow && <span className="muted small"> not on the same team now</span>}
+                {!t.sameTeamNow && <span className="muted small"> on the other team in this match</span>}
                 <div className="muted small">
                   {plural(t.games, 'game')} together, {t.win} won · {t.partyGames} in a party · last {timeAgo(t.lastPlayed)}
                 </div>
@@ -54,29 +53,19 @@ export function PlayerDetails({ data, loading, heroes, teammates, nameOf }: Prop
             const extra = month.get(m.matchId)
             const withNames = (extra?.mates ?? []).filter((id) => inLobby.has(id)).map(nameOf)
             return (
-              <button
+              <MatchLine
                 key={m.matchId}
-                className={`match-line ${m.win ? 'win' : 'loss'}`}
+                match={m}
+                hero={heroes[m.heroId]}
                 title="Open the match on OpenDota"
                 onClick={() => api.openExternal(`https://www.opendota.com/matches/${m.matchId}`)}
               >
-                <HeroImg hero={heroes[m.heroId]} />
-                <span className="ellipsis">{heroes[m.heroId]?.name ?? 'Unknown hero'}</span>
-                <span className="result">{m.win ? 'Win' : 'Loss'}</span>
-                <span>
-                  {m.kills} / {m.deaths} / {m.assists}
-                </span>
-                <span>{formatDuration(m.duration)}</span>
-                <RoleIcon role={m.role} />
-                <span className="ellipsis small party-line">
-                  {withNames.length > 0
-                    ? `with ${withNames.join(', ')}`
-                    : extra?.partySize && extra.partySize > 1
-                      ? <span className="muted">party of {extra.partySize}</span>
-                      : null}
-                </span>
-                <span className="muted small">{timeAgo(m.startTime)}</span>
-              </button>
+                {withNames.length > 0 ? (
+                  `with ${withNames.join(', ')}`
+                ) : extra?.partySize && extra.partySize > 1 ? (
+                  <span className="muted">party of {extra.partySize}</span>
+                ) : null}
+              </MatchLine>
             )
           })
         )}

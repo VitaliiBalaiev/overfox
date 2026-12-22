@@ -634,3 +634,32 @@ textarea {
     gap: 16px;
   }
 }
+
+/* ------------------------------------------------------------- recent games */
+
+.kda {
+  display: block;
+  margin-top: 2px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.match-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 14px;
+  margin: 12px 0;
+}
+.name:disabled {
+  color: inherit;
+  cursor: default;
+}
+/* A long name is cut, the "you" tag next to it is not. */
+.player-meta .name {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+}
+.player-meta .name .tag {
+  flex: none;
+}

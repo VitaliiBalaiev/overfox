@@ -1,7 +1,7 @@
 import { app } from 'electron'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { HeroInfo, HeroStat, MonthMatch, PlayerStats, RecentMatch, Role, WinLoss } from '../shared/types'
+import type { HeroInfo, HeroStat, MatchInfo, MonthMatch, PlayerStats, RecentMatch, Role, WinLoss } from '../shared/types'
 
 const API = 'https://api.opendota.com/api'
 const CDN = 'https://cdn.cloudflare.steamstatic.com'
@@ -169,7 +169,7 @@ export function computeStats(accountId: number, player: OdPlayer, matches: OdMat
 
   const recent: RecentMatch[] = [...matches]
     .sort((a, b) => b.start_time - a.start_time)
-    .slice(0, 12)
+    .slice(0, 20)
     .map((m) => ({
       matchId: m.match_id,
       heroId: m.hero_id,
@@ -227,4 +227,49 @@ export async function getPlayerStats(accountId: number, apiKey: string, force = 
   cache.players[accountId] = stats
   saveCache()
   return stats
+}
+
+interface OdMatchDetails {
+  radiant_win: boolean | null
+  radiant_score: number | null
+  dire_score: number | null
+  duration: number
+  start_time: number
+  players?: {
+    account_id?: number | null
+    personaname?: string | null
+    player_slot: number
+    hero_id: number
+    kills: number
+    deaths: number
+    assists: number
+  }[]
+}
+
+const matchCache = new Map<number, MatchInfo>()
+
+/** A finished match with its 10 players. */
+export async function getMatch(matchId: number, apiKey: string): Promise<MatchInfo> {
+  const cached = matchCache.get(matchId)
+  if (cached) return cached
+  const m = await getJson<OdMatchDetails>(`/matches/${matchId}`, apiKey)
+  if (!m.players?.length) throw new Error('OpenDota has no players for it')
+  const info: MatchInfo = {
+    radiantWin: m.radiant_win,
+    radiantScore: m.radiant_score ?? 0,
+    direScore: m.dire_score ?? 0,
+    duration: m.duration,
+    startTime: m.start_time,
+    roster: m.players.map((p, i) => ({
+      // Anonymous players have no id; a negative one keeps their row without looking up stats.
+      accountId: p.account_id && p.account_id !== ANONYMOUS_ID ? p.account_id : -(i + 1),
+      team: p.player_slot < 128 ? 0 : 1,
+      slot: i,
+      heroId: p.hero_id || null,
+      name: p.personaname ?? undefined,
+      kda: { kills: p.kills, deaths: p.deaths, assists: p.assists }
+    }))
+  }
+  matchCache.set(matchId, info)
+  return info
 }

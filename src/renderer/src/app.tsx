@@ -2,6 +2,7 @@ import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { AppState, MainTab, Settings } from '../../shared/types'
 import { FoxLogo } from './components/FoxLogo'
+import { HistoryTab } from './components/HistoryTab'
 import { MatchTable, sourceLabel } from './components/MatchTable'
 import { api, useAppState } from './lib'
 import './styles.css'
@@ -249,6 +250,7 @@ function LogTab({ logs }: { logs: string[] }) {
 
 const TABS: { id: MainTab; label: string }[] = [
   { id: 'match', label: 'Match' },
+  { id: 'history', label: 'Recent games' },
   { id: 'settings', label: 'Settings' },
   { id: 'log', label: 'Log' }
 ]
@@ -296,6 +298,7 @@ function App() {
       </header>
 
       {tab === 'match' && <MatchTab state={state} />}
+      {tab === 'history' && <HistoryTab state={state} />}
       {tab === 'settings' && <SettingsTab settings={state.settings} error={state.settingsError} />}
       {tab === 'log' && <LogTab logs={state.logs} />}
     </div>

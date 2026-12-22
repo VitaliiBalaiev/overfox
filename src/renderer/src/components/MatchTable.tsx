@@ -71,6 +71,7 @@ function PlayerRow({ player, entry, heroes, steam, teammates, nameOf }: PlayerRo
   const data = entry?.status === 'ready' ? entry.data : null
   const heroStat = data && player.heroId ? data.heroStats[player.heroId] : undefined
   const heroWr = heroStat ? winrate(heroStat) : null
+  const anonymous = player.accountId < 0 // finished match, OpenDota does not know who it was
   const profileUrl = `https://www.opendota.com/players/${player.accountId}`
 
   return (
@@ -87,28 +88,35 @@ function PlayerRow({ player, entry, heroes, steam, teammates, nameOf }: PlayerRo
         </button>
         <div className="cell-hero">
           <HeroImg hero={current} size="md" />
+          {player.kda && (
+            <span className="kda small" title="Kills / deaths / assists in this match">
+              {player.kda.kills}/{player.kda.deaths}/{player.kda.assists}
+            </span>
+          )}
         </div>
 
         <div className="cell-player">
           {data?.avatar ? <img className="avatar" src={data.avatar} alt="" draggable={false} /> : <div className="avatar" />}
           <div className="player-meta">
-            <button className="link name" onClick={() => api.openExternal(profileUrl)} title="Open profile on OpenDota">
-              {data?.name ?? player.name ?? `#${player.accountId}`}
+            <button className="link name" disabled={anonymous} onClick={() => api.openExternal(profileUrl)} title="Open profile on OpenDota">
+              <span className="ellipsis">{anonymous ? 'Anonymous' : (data?.name ?? player.name ?? `#${player.accountId}`)}</span>
               {player.isMe && <span className="tag">you</span>}
             </button>
             {party.length > 0 && (
-              <span className="party-line tiny" title="Same team now and often in a party over the last 30 days">
+              <span className="party-line tiny" title="Same team in this match and often in a party over the last 30 days">
                 Party: {party.map((t) => nameOf(t.accountId)).join(', ')}
               </span>
             )}
             <span className="muted small">
-              {data ? rankName(data.rankTier, data.leaderboardRank) : entry?.status === 'error' ? 'error' : '…'}
+              {data ? rankName(data.rankTier, data.leaderboardRank) : entry?.status === 'error' ? 'error' : anonymous ? '' : '…'}
             </span>
             <SteamFacts steam={steam} />
           </div>
         </div>
 
-        {entry?.status === 'loading' || !entry ? (
+        {anonymous ? (
+          <div className="cell-wide muted">🔒 Hidden player: OpenDota does not know who this is.</div>
+        ) : entry?.status === 'loading' || !entry ? (
           <div className="cell-wide muted">Loading stats…</div>
         ) : entry.status === 'error' ? (
           <div className="cell-wide error">Could not load stats: {entry.error}</div>
@@ -172,7 +180,7 @@ function PlayerRow({ player, entry, heroes, steam, teammates, nameOf }: PlayerRo
           </>
         )}
       </div>
-      {open && <PlayerDetails data={data} loading={!entry || entry.status === 'loading'} heroes={heroes} teammates={teammates} nameOf={nameOf} />}
+      {open && <PlayerDetails data={data} loading={!anonymous && (!entry || entry.status === 'loading')} heroes={heroes} teammates={teammates} nameOf={nameOf} />}
     </div>
   )
 }

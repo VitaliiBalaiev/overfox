@@ -52,5 +52,6 @@ export function timeAgo(unixSeconds: number): string {
   const diff = Date.now() / 1000 - unixSeconds
   if (diff < 3600) return `${Math.max(1, Math.round(diff / 60))} min ago`
   if (diff < 86400) return `${Math.round(diff / 3600)} h ago`
-  return `${Math.round(diff / 86400)} days ago`
+  const days = Math.round(diff / 86400)
+  return days === 1 ? '1 day ago' : `${days} days ago`
 }
