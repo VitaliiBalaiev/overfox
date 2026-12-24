@@ -195,8 +195,7 @@ function PlayerRow({ player, entry, heroes, steam, teammates, partyLines, faceOf
             </div>
 
             <div className="cell-top">
-              {/* The hero of this match goes first, even if it is not one of the most played. */}
-              {[...(heroStat ? [heroStat] : []), ...data!.topHeroes.filter((h) => h.heroId !== player.heroId)].slice(0, 5).map((h) => {
+              {data!.topHeroes.slice(0, 5).map((h) => {
                 const wr = winrate(h)
                 return (
                   <div className={`top-hero ${h.heroId === player.heroId ? 'current' : ''}`} key={h.heroId}>
