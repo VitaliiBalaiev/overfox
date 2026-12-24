@@ -627,7 +627,7 @@ textarea {
     display: none;
   }
   .details {
-    grid-template-columns: 200px minmax(0, 1fr);
+    grid-template-columns: 260px minmax(0, 1fr);
     gap: 16px;
   }
 }
@@ -982,6 +982,7 @@ textarea {
   box-shadow: 0 0 0 2px var(--party);
 }
 .links-text {
+  flex: 1;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -998,4 +999,26 @@ textarea {
 }
 .links-text .tag {
   flex: none;
+}
+.score {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 116px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.score-bar {
+  flex: 1;
+  display: flex;
+  gap: 2px;
+  height: 5px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.score-win {
+  color: var(--great);
+}
+.score-loss {
+  color: var(--bad);
 }

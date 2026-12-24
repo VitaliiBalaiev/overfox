@@ -19,7 +19,7 @@ export function createMainWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1080,
     height: 760,
-    minWidth: 820,
+    minWidth: 1040, // narrower than that the player table does not fit
     minHeight: 560,
     show: false,
     title: 'Overfox',

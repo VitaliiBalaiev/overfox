@@ -23,8 +23,19 @@ const TO_X = 92
 /** 1 game = a thin line, 30 and more = the thickest one. */
 const thickness = (games: number): number => 1.5 + (Math.min(games, 30) / 30) * 5.5
 
-const result = (t: TeammateLink): string =>
-  t.games === 1 ? `1 game · ${t.win ? 'won' : 'lost'}` : `${t.games} games · ${Math.round((t.win / t.games) * 100)}% won`
+/** Games won and lost together, without words. */
+function Score({ win, lose }: { win: number; lose: number }) {
+  return (
+    <span className="score">
+      {win > 0 && <b className="score-win">{win}</b>}
+      <span className="score-bar">
+        {win > 0 && <i style={{ flexGrow: win, background: 'var(--great)' }} />}
+        {lose > 0 && <i style={{ flexGrow: lose, background: 'var(--bad)' }} />}
+      </span>
+      {lose > 0 && <b className="score-loss">{lose}</b>}
+    </span>
+  )
+}
 
 /** Who of this match the player was on a team with lately: the thicker the line, the more games together. */
 export function PlayerLinks({ me, links, faceOf, lane }: Props) {
@@ -68,7 +79,7 @@ export function PlayerLinks({ me, links, faceOf, lane }: Props) {
                   </span>
                 )}
               </span>
-              <span className="muted tiny">{result(t)}</span>
+              <Score win={t.win} lose={t.games - t.win} />
             </div>
           </div>
         )
