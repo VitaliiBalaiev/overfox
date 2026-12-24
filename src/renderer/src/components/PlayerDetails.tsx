@@ -26,10 +26,9 @@ export function PlayerDetails({ data, loading, heroes, teammates, me, faceOf, la
   return (
     <div className="details">
       <div className="details-party">
-        <h4>Played together (30 days)</h4>
         {teammates.length === 0 ? (
           <p className="muted small">
-            {hidden ? 'Unknown: match history is not available.' : 'No shared games found with anyone in this match.'}
+            {!hidden && 'No games with anyone here in the last 30 days.'}
           </p>
         ) : (
           <PlayerLinks me={me} links={teammates} faceOf={faceOf} lane={lane} inOverlay={inOverlay} />
@@ -37,7 +36,6 @@ export function PlayerDetails({ data, loading, heroes, teammates, me, faceOf, la
       </div>
 
       <div className="details-matches">
-        <h4>Recent matches</h4>
         {hidden || data.recent.length === 0 ? (
           <p className="muted small">{hidden ? 'Match history is not available.' : 'No matches in the last 6 months.'}</p>
         ) : (
