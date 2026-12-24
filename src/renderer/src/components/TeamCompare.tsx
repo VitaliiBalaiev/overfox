@@ -58,12 +58,12 @@ function Side({ name, team, className }: { name: string; team: TeamSummary; clas
         <b className={className}>{name}</b>
         <div className="muted small">{team.heroGames} games on their heroes</div>
       </div>
-      <div className="side-wr" title={`Average 30-day winrate of the players with at least ${MIN_GAMES} games`}>
-        <b className={className}>{team.winrate == null ? '—' : `${team.winrate}%`}</b>
-        <span className="muted tiny">
-          avg winrate, 30 days · {team.withWinrate} of {team.players} players
-        </span>
-      </div>
+      <b
+        className={`side-wr ${className}`}
+        title={`Average of ${team.withWinrate} of ${team.players} players: public match history and at least ${MIN_GAMES} games in 30 days`}
+      >
+        {team.winrate == null ? '—' : `${team.winrate}%`}
+      </b>
     </div>
   )
 }
@@ -76,6 +76,7 @@ export function TeamCompare({ radiant, dire, state }: { radiant: RosterPlayer[];
   return (
     <div className="compare">
       <Side name="Radiant" team={a} className="radiant" />
+      <span className="muted small">30-day winrate</span>
       <Side name="Dire" team={b} className="dire" />
       {a.winrate != null && b.winrate != null && (
         <div className="compare-bar">
