@@ -180,6 +180,8 @@ export interface OverfoxApi {
   onState(cb: (s: AppState) => void): () => void
   /** where the open panel is, in overlay window coordinates; null when it is closed */
   setPanelRect(rect: PanelRect | null): void
+  /** the panel received a mouse event, so the overlay window is alive */
+  mouseSeen(): void
   togglePanel(open?: boolean): void
   saveSettings(patch: Partial<Settings>): Promise<void>
   installGsi(): Promise<void>

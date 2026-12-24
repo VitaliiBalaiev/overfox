@@ -19,7 +19,15 @@ function usePanelRect(open: boolean) {
     const observer = new ResizeObserver(report)
     observer.observe(el)
     window.addEventListener('resize', report)
+    let lastSeen = 0
+    const seen = (): void => {
+      if (Date.now() - lastSeen < 200) return
+      lastSeen = Date.now()
+      api.mouseSeen()
+    }
+    window.addEventListener('mousemove', seen)
     return () => {
+      window.removeEventListener('mousemove', seen)
       observer.disconnect()
       window.removeEventListener('resize', report)
       api.setPanelRect(null)
@@ -52,9 +60,6 @@ function Overlay() {
             <span className="muted small hotkey-hint">{state.settings.hotkey} to close</span>
             <button className="btn ghost" onClick={() => void api.refreshStats()}>
               Refresh
-            </button>
-            <button className="btn ghost" onClick={() => api.showMainWindow('settings')}>
-              Settings
             </button>
             <button className="btn ghost" onClick={close} title="Close">
               ✕

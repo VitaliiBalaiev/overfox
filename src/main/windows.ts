@@ -72,10 +72,9 @@ export function createOverlayWindow(): BrowserWindow {
   win.setVisibleOnAllWorkspaces(true)
   win.setIgnoreMouseEvents(true)
 
-  screen.on('display-metrics-changed', () => {
-    const b = screen.getPrimaryDisplay().bounds
-    win.setBounds(b)
-  })
+  const fitScreen = (): void => win.setBounds(screen.getPrimaryDisplay().bounds)
+  screen.on('display-metrics-changed', fitScreen)
+  win.on('closed', () => screen.off('display-metrics-changed', fitScreen))
 
   loadPage(win, 'overlay')
   return win
@@ -92,8 +91,20 @@ export class OverlayMouse {
   private timer: NodeJS.Timeout | null = null
   private rect: PanelRect | null = null
   private catching = false
+  private last = { x: 0, y: 0 }
+  /** checks in which the cursor moved over the panel and the page did not notice */
+  private missed = 0
 
-  constructor(private readonly win: BrowserWindow) {}
+  /** `onDead`: the window is under the cursor and catches the mouse, but the page gets no mouse events. */
+  constructor(
+    private readonly win: BrowserWindow,
+    private readonly onDead: () => void
+  ) {}
+
+  /** The page got a mouse event. */
+  seen(): void {
+    this.missed = 0
+  }
 
   setRect(rect: PanelRect | null): void {
     this.rect = rect
@@ -107,6 +118,7 @@ export class OverlayMouse {
   stop(): void {
     if (this.timer) clearInterval(this.timer)
     this.timer = null
+    this.missed = 0
     this.set(false)
   }
 
@@ -118,7 +130,15 @@ export class OverlayMouse {
     const b = this.win.getContentBounds()
     const x = cursor.x - b.x - r.x
     const y = cursor.y - b.y - r.y
-    this.set(x >= 0 && y >= 0 && x < r.width && y < r.height)
+    const over = x >= 0 && y >= 0 && x < r.width && y < r.height
+    const moved = cursor.x !== this.last.x || cursor.y !== this.last.y
+    this.last = cursor
+    if (over && this.catching && moved && ++this.missed >= 25) {
+      this.missed = 0
+      this.onDead()
+      return
+    }
+    this.set(over)
   }
 
   private set(catching: boolean): void {

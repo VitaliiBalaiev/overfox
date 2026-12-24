@@ -1,4 +1,4 @@
-import { app, BrowserWindow, globalShortcut, ipcMain, Menu, shell, Tray } from 'electron'
+import { app, BrowserWindow, globalShortcut, ipcMain, type IpcMainEvent, Menu, shell, Tray } from 'electron'
 import { writeFile } from 'node:fs'
 import { join } from 'node:path'
 import type { MainTab, PanelRect, RosterPlayer, RosterSource, Settings } from '../shared/types'
@@ -345,6 +345,34 @@ function togglePanel(open?: boolean): void {
   }
 }
 
+/**
+ * Seen in practice: a running overlay window stops getting mouse events (no clicks, no close button)
+ * until Overfox is restarted. The cause is unknown, so replace the window when it happens.
+ */
+let overlayRepairs = 0
+function repairOverlay(): void {
+  if (overlayRepairs >= 3) return
+  overlayRepairs++
+  s.log(`The panel gets no mouse events, recreating its window (attempt ${overlayRepairs})`)
+  const old = overlayWin
+  overlayMouse?.stop()
+  openOverlayWindow()
+  const fresh = overlayWin!
+  fresh.webContents.once('did-finish-load', () => {
+    if (s.state.panelOpen) {
+      fresh.showInactive()
+      fresh.setAlwaysOnTop(true, 'screen-saver')
+      overlayMouse?.start()
+    }
+    if (old && !old.isDestroyed()) old.destroy()
+  })
+}
+
+function openOverlayWindow(): void {
+  overlayWin = createOverlayWindow()
+  overlayMouse = new OverlayMouse(overlayWin, repairOverlay)
+}
+
 function registerHotkey(hotkey: string): void {
   globalShortcut.unregisterAll()
   try {
@@ -441,7 +469,10 @@ async function setupDota(): Promise<void> {
 
 function setupIpc(): void {
   ipcMain.handle('state:get', () => s.state)
-  ipcMain.on('overlay:rect', (_e, rect: PanelRect | null) => overlayMouse?.setRect(rect))
+  // Messages of a window that is being replaced do not count.
+  const fromOverlay = (e: IpcMainEvent): boolean => e.sender === overlayWin?.webContents
+  ipcMain.on('overlay:rect', (e, rect: PanelRect | null) => fromOverlay(e) && overlayMouse?.setRect(rect))
+  ipcMain.on('overlay:mouse', (e) => fromOverlay(e) && overlayMouse?.seen())
   ipcMain.on('panel:toggle', (_e, open?: boolean) => togglePanel(open))
   ipcMain.handle('settings:save', (_e, patch: Partial<Settings>) => {
     const before = s.state.settings
@@ -501,8 +532,7 @@ app.whenReady().then(async () => {
   })
 
   mainWin = createMainWindow()
-  overlayWin = createOverlayWindow()
-  overlayMouse = new OverlayMouse(overlayWin)
+  openOverlayWindow()
   buildTray()
   if (!process.argv.includes('--hidden')) mainWin.once('ready-to-show', () => mainWin?.show())
 
