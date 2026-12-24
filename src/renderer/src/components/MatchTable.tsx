@@ -3,7 +3,9 @@ import { findTeammates, lineSegment, partyGroups, type LineSegment, type Teammat
 import type { AppState, HeroInfo, PlayerStats, RosterPlayer, RosterSource, StatsEntry, SteamInfo, WinLoss } from '../../../shared/types'
 import { LiveSetup } from './LiveSetup'
 import { PartyLines, PartyLinesBelow } from './PartyLines'
+import { PlayerAvatar } from './PlayerAvatar'
 import { PlayerDetails } from './PlayerDetails'
+import type { PlayerFace } from './PlayerLinks'
 import { RankIcon } from './RankIcon'
 import { RoleIcon } from './RoleIcon'
 import { TeamCompare } from './TeamCompare'
@@ -86,11 +88,12 @@ interface PlayerRowProps {
   teammates: TeammateLink[]
   /** one entry per party of the team: the piece of its line in this row */
   partyLines: (LineSegment | null)[]
-  nameOf: (accountId: number) => string
+  faceOf: (accountId: number) => PlayerFace
 }
 
-function PlayerRow({ player, entry, heroes, steam, teammates, partyLines, nameOf }: PlayerRowProps) {
+function PlayerRow({ player, entry, heroes, steam, teammates, partyLines, faceOf }: PlayerRowProps) {
   const [open, setOpen] = useState(false)
+  const me = faceOf(player.accountId)
   const party = teammates.filter((t) => t.likelyParty)
   const current = player.heroId ? heroes[player.heroId] : undefined
   const data = entry?.status === 'ready' ? entry.data : null
@@ -111,7 +114,7 @@ function PlayerRow({ player, entry, heroes, steam, teammates, partyLines, nameOf
           className="cell-party"
           title={
             party.length > 0
-              ? `Likely party with ${party.map((t) => `${nameOf(t.accountId)} (${t.partyGames} party games in 30 days)`).join(', ')}`
+              ? `Likely party with ${party.map((t) => `${faceOf(t.accountId).name} (${t.partyGames} party games in 30 days)`).join(', ')}`
               : undefined
           }
         />
@@ -126,20 +129,7 @@ function PlayerRow({ player, entry, heroes, steam, teammates, partyLines, nameOf
         </div>
 
         <div className="cell-player">
-          {anonymous ? (
-            <div className="avatar" />
-          ) : (
-            <button
-              className="avatar avatar-link"
-              title="Open the profile on OpenDota"
-              onClick={(e) => {
-                e.stopPropagation()
-                api.openExternal(`https://www.opendota.com/players/${player.accountId}`)
-              }}
-            >
-              {data?.avatar && <img src={data.avatar} alt="" draggable={false} />}
-            </button>
-          )}
+          <PlayerAvatar {...me} />
           <div className="player-meta">
             <span className="name">
               <span className="ellipsis">{anonymous ? 'Anonymous' : (data?.name ?? player.name ?? `#${player.accountId}`)}</span>
@@ -237,7 +227,9 @@ function PlayerRow({ player, entry, heroes, steam, teammates, partyLines, nameOf
             loading={!anonymous && (!entry || entry.status === 'loading')}
             heroes={heroes}
             teammates={teammates}
-            nameOf={nameOf}
+            me={me}
+            faceOf={faceOf}
+            lane={Math.max(0, partyLines.findIndex((s) => s && s !== 'pass'))}
           />
         </div>
       )}
@@ -260,9 +252,11 @@ function TeamBlock({ title, className, players, state }: { title: string; classN
     }
     return new Map(state.roster.map((p) => [p.accountId, findTeammates(p, state.roster, statsOf)]))
   }, [statsKey])
-  const nameOf = (id: number): string => {
-    const e = state.stats[id]
-    return (e?.status === 'ready' ? e.data.name : state.roster.find((p) => p.accountId === id)?.name) ?? `#${id}`
+  const faceOf = (accountId: number): PlayerFace => {
+    const e = state.stats[accountId]
+    const data = e?.status === 'ready' ? e.data : null
+    const name = data?.name ?? state.roster.find((p) => p.accountId === accountId)?.name ?? `#${accountId}`
+    return { accountId, name, avatar: data?.avatar ?? null }
   }
   if (players.length === 0) return null
   const ids = players.map((p) => p.accountId)
@@ -292,7 +286,7 @@ function TeamBlock({ title, className, players, state }: { title: string; classN
           steam={state.steam[p.accountId]}
           teammates={teammates.get(p.accountId) ?? []}
           partyLines={parties.map((g) => lineSegment(ids, g, p.accountId))}
-          nameOf={nameOf}
+          faceOf={faceOf}
         />
       ))}
     </section>

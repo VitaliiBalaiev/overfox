@@ -538,9 +538,6 @@ textarea {
 .party-line {
   color: #7cc4ff;
 }
-.tag-party {
-  background: #7cc4ff;
-}
 .details {
   display: grid;
   grid-template-columns: minmax(200px, 270px) minmax(0, 1fr);
@@ -554,17 +551,6 @@ textarea {
 }
 .details p {
   margin: 0;
-}
-.details ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.details li {
-  overflow-wrap: anywhere;
 }
 .match-line {
   display: grid;
@@ -896,7 +882,11 @@ textarea {
   box-shadow: 0 0 0 1.5px var(--accent);
 }
 .avatar-link {
+  display: grid;
+  place-items: center;
   padding: 0;
+  color: var(--muted);
+  font-weight: 600;
   border: 0;
   overflow: hidden;
   cursor: pointer;
@@ -955,4 +945,57 @@ textarea {
   stroke: currentColor;
   stroke-width: 1.1;
   stroke-linecap: round;
+}
+
+/* ---------------------------------------------------- who played with whom */
+
+.links {
+  position: relative;
+}
+.links svg {
+  position: absolute;
+  inset: 0 auto 0 0;
+}
+.links path {
+  fill: none;
+}
+.link-party {
+  stroke: var(--party);
+}
+.link-met {
+  stroke: #4a5665;
+  stroke-dasharray: 4 4;
+}
+.links-me {
+  position: absolute;
+  top: calc(50% - 16px);
+  left: 0;
+}
+.links-row {
+  position: absolute;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.in-party .avatar {
+  box-shadow: 0 0 0 2px var(--party);
+}
+.links-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+.tag-enemy {
+  background: rgba(255, 107, 94, 0.2);
+  color: var(--bad);
+}
+/* A long name is cut, the tag after it stays. */
+.links-text .name {
+  display: flex;
+  align-items: center;
+}
+.links-text .tag {
+  flex: none;
 }

@@ -1,7 +1,8 @@
 import type { TeammateLink } from '../../../shared/party'
 import type { AppState, PlayerStats } from '../../../shared/types'
-import { api, timeAgo } from '../lib'
+import { api } from '../lib'
 import { MatchLine } from './MatchLine'
+import { PlayerLinks, type PlayerFace } from './PlayerLinks'
 
 interface Props {
   data: PlayerStats | null
@@ -9,12 +10,13 @@ interface Props {
   heroes: AppState['heroes']
   /** players of the current lobby this one was on a team with in the last 30 days */
   teammates: TeammateLink[]
-  nameOf: (accountId: number) => string
+  me: PlayerFace
+  faceOf: (accountId: number) => PlayerFace
+  /** index of this player's party line in the table */
+  lane: number
 }
 
-const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`
-
-export function PlayerDetails({ data, loading, heroes, teammates, nameOf }: Props) {
+export function PlayerDetails({ data, loading, heroes, teammates, me, faceOf, lane }: Props) {
   if (loading) return <div className="details muted">Loading stats…</div>
   const inLobby = new Set(teammates.map((t) => t.accountId))
   const month = new Map((data?.month ?? []).map((m) => [m.matchId, m]))
@@ -23,24 +25,13 @@ export function PlayerDetails({ data, loading, heroes, teammates, nameOf }: Prop
   return (
     <div className="details">
       <div className="details-party">
-        <h4>Played with someone here (30 days)</h4>
+        <h4>Played together (30 days)</h4>
         {teammates.length === 0 ? (
           <p className="muted small">
             {hidden ? 'Unknown: match history is not available.' : 'No shared games found with anyone in this match.'}
           </p>
         ) : (
-          <ul>
-            {teammates.map((t) => (
-              <li key={t.accountId}>
-                <b>{nameOf(t.accountId)}</b>
-                {t.likelyParty && <span className="tag tag-party">likely party</span>}
-                {!t.sameTeamNow && <span className="muted small"> on the other team in this match</span>}
-                <div className="muted small">
-                  {plural(t.games, 'game')} together, {t.win} won · {t.partyGames} in a party · last {timeAgo(t.lastPlayed)}
-                </div>
-              </li>
-            ))}
-          </ul>
+          <PlayerLinks me={me} links={teammates} faceOf={faceOf} lane={lane} />
         )}
       </div>
 
@@ -51,7 +42,7 @@ export function PlayerDetails({ data, loading, heroes, teammates, nameOf }: Prop
         ) : (
           data.recent.slice(0, 10).map((m) => {
             const extra = month.get(m.matchId)
-            const withNames = (extra?.mates ?? []).filter((id) => inLobby.has(id)).map(nameOf)
+            const withNames = (extra?.mates ?? []).filter((id) => inLobby.has(id)).map((id) => faceOf(id).name)
             return (
               <MatchLine
                 key={m.matchId}
