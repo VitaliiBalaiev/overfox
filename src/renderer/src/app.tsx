@@ -243,7 +243,7 @@ function App() {
           <nav className="tabs">
             {TABS.map((t) => (
               <button key={t.id} className={`tab ${tab === t.id ? 'active' : ''}`} onClick={() => setTab(t.id)}>
-                {t.label}
+                <span data-label={t.label}>{t.label}</span>
               </button>
             ))}
           </nav>
