@@ -72,18 +72,12 @@ function PlayerRow({ player, entry, heroes, steam, teammates, nameOf }: PlayerRo
   const heroStat = data && player.heroId ? data.heroStats[player.heroId] : undefined
   const heroWr = heroStat ? winrate(heroStat) : null
   const anonymous = player.accountId < 0 // finished match, OpenDota does not know who it was
-  const profileUrl = `https://www.opendota.com/players/${player.accountId}`
 
   return (
     <div className={`player ${player.isMe ? 'row-me' : ''} ${open ? 'open' : ''}`}>
-      <div
-        className="row row-click"
-        onClick={(e) => {
-          // Links and match tiles inside the row keep their own action.
-          if (!(e.target as HTMLElement).closest('button')) setOpen(!open)
-        }}
-      >
-        <button className="chevron" aria-expanded={open} aria-label="Recent matches and party" onClick={() => setOpen(!open)}>
+      {/* The whole row toggles, so nothing inside may have its own click action. The button is for the keyboard. */}
+      <div className="row row-click" onClick={() => setOpen(!open)}>
+        <button className="chevron" aria-expanded={open} aria-label="Recent matches and party">
           ›
         </button>
         <div className="cell-hero">
@@ -98,10 +92,10 @@ function PlayerRow({ player, entry, heroes, steam, teammates, nameOf }: PlayerRo
         <div className="cell-player">
           {data?.avatar ? <img className="avatar" src={data.avatar} alt="" draggable={false} /> : <div className="avatar" />}
           <div className="player-meta">
-            <button className="link name" disabled={anonymous} onClick={() => api.openExternal(profileUrl)} title="Open profile on OpenDota">
+            <span className="name">
               <span className="ellipsis">{anonymous ? 'Anonymous' : (data?.name ?? player.name ?? `#${player.accountId}`)}</span>
               {player.isMe && <span className="tag">you</span>}
-            </button>
+            </span>
             {party.length > 0 && (
               <span className="party-line tiny" title="Same team in this match and often in a party over the last 30 days">
                 Party: {party.map((t) => nameOf(t.accountId)).join(', ')}
@@ -167,20 +161,28 @@ function PlayerRow({ player, entry, heroes, steam, teammates, nameOf }: PlayerRo
 
             <div className="cell-recent">
               {data!.recent.slice(0, 10).map((m) => (
-                <button
+                <span
                   key={m.matchId}
                   className={`recent ${m.win ? 'win' : 'loss'}`}
                   title={`${heroes[m.heroId]?.name ?? ''} — ${m.win ? 'Win' : 'Loss'}, ${m.kills}/${m.deaths}/${m.assists}, ${timeAgo(m.startTime)}`}
-                  onClick={() => api.openExternal(`https://www.opendota.com/matches/${m.matchId}`)}
                 >
                   <HeroImg hero={heroes[m.heroId]} title="" />
-                </button>
+                </span>
               ))}
             </div>
           </>
         )}
       </div>
-      {open && <PlayerDetails data={data} loading={!anonymous && (!entry || entry.status === 'loading')} heroes={heroes} teammates={teammates} nameOf={nameOf} />}
+      {open && (
+        <PlayerDetails
+          accountId={player.accountId}
+          data={data}
+          loading={!anonymous && (!entry || entry.status === 'loading')}
+          heroes={heroes}
+          teammates={teammates}
+          nameOf={nameOf}
+        />
+      )}
     </div>
   )
 }

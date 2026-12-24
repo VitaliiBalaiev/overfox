@@ -281,12 +281,8 @@ body.overlay {
   overflow: hidden;
 }
 .recent {
-  padding: 0;
-  border: 0;
   border-bottom: 3px solid;
   border-radius: 4px;
-  cursor: pointer;
-  background: none;
 }
 .recent.win {
   border-color: var(--great);
@@ -650,10 +646,6 @@ textarea {
   gap: 14px;
   margin: 12px 0;
 }
-.name:disabled {
-  color: inherit;
-  cursor: default;
-}
 /* A long name is cut, the "you" tag next to it is not. */
 .player-meta .name {
   display: flex;
@@ -662,4 +654,7 @@ textarea {
 }
 .player-meta .name .tag {
   flex: none;
+}
+.profile-link {
+  margin-top: 12px;
 }

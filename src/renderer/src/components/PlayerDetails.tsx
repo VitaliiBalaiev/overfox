@@ -4,6 +4,8 @@ import { api, timeAgo } from '../lib'
 import { MatchLine } from './MatchLine'
 
 interface Props {
+  /** negative for anonymous players of a finished match */
+  accountId: number
   data: PlayerStats | null
   loading: boolean
   heroes: AppState['heroes']
@@ -14,7 +16,7 @@ interface Props {
 
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`
 
-export function PlayerDetails({ data, loading, heroes, teammates, nameOf }: Props) {
+export function PlayerDetails({ accountId, data, loading, heroes, teammates, nameOf }: Props) {
   if (loading) return <div className="details muted">Loading stats…</div>
   const inLobby = new Set(teammates.map((t) => t.accountId))
   const month = new Map((data?.month ?? []).map((m) => [m.matchId, m]))
@@ -41,6 +43,11 @@ export function PlayerDetails({ data, loading, heroes, teammates, nameOf }: Prop
               </li>
             ))}
           </ul>
+        )}
+        {accountId > 0 && (
+          <button className="link accent small profile-link" onClick={() => api.openExternal(`https://www.opendota.com/players/${accountId}`)}>
+            Profile on OpenDota
+          </button>
         )}
       </div>
 
