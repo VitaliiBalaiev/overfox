@@ -123,14 +123,13 @@ function PlayerRow({ player, entry, heroes, steam, teammates, partyLines, nameOf
         ) : entry.status === 'error' ? (
           <div className="cell-wide error">Could not load stats: {entry.error}</div>
         ) : data!.isPrivate ? (
-          <div className="cell-wide muted private">
-            🔒 Match history is private ("Expose Public Match Data" is off) — no winrates or heroes anywhere.
+          <div className="cell-wide muted private" title='"Expose Public Match Data" is off in their Dota settings, so nobody has their winrates or heroes'>
+            <div>🔒 Match history private</div>
             {steam?.dotaHours != null && (
-              <>
-                {' '}
-                Steam: <b>{steam.dotaHours.toLocaleString('en-US')} h</b> in Dota
-                {steam.dotaHours2w ? <>, {steam.dotaHours2w} h in the last 2 weeks</> : null}.
-              </>
+              <div className="small">
+                <b>{steam.dotaHours.toLocaleString('en-US')} h</b> in Dota
+                {steam.dotaHours2w ? ` · ${steam.dotaHours2w} h in the last 2 weeks` : ''}
+              </div>
             )}
           </div>
         ) : (
