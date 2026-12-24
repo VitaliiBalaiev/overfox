@@ -22,6 +22,12 @@ const api: OverfoxApi = {
   installUpdate: () => ipcRenderer.send('update:install'),
   openExternal: (url) => ipcRenderer.send('open:external', url),
   showMainWindow: (tab) => ipcRenderer.send('main:show', tab),
+  windowAction: (action) => ipcRenderer.send('window:action', action),
+  onMaximized: (cb) => {
+    const listener = (_e: unknown, maximized: boolean): void => cb(maximized)
+    ipcRenderer.on('window:maximized', listener)
+    return () => ipcRenderer.removeListener('window:maximized', listener)
+  },
   onNavigate: (cb) => {
     const listener = (_e: unknown, tab: MainTab): void => cb(tab)
     ipcRenderer.on('nav', listener)

@@ -1,9 +1,9 @@
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { AppState, MainTab, Settings } from '../../shared/types'
-import { FoxLogo } from './components/FoxLogo'
 import { HistoryTab } from './components/HistoryTab'
 import { MatchTable, sourceLabel } from './components/MatchTable'
+import { TitleBar } from './components/TitleBar'
 import { api, useAppState } from './lib'
 import './styles.css'
 
@@ -315,38 +315,34 @@ function App() {
   if (!state) return null
 
   return (
-    <div className="app">
-      <header className="app-head">
-        <div className="brand">
-          <FoxLogo size={34} />
-          <div>
-            <h1>Overfox</h1>
-            <span className="muted small">v{state.version} · Dota 2 stats overlay</span>
-          </div>
-        </div>
-        <nav className="tabs">
-          {TABS.map((t) => (
-            <button key={t.id} className={`tab ${tab === t.id ? 'active' : ''}`} onClick={() => setTab(t.id)}>
-              {t.label}
+    <>
+      <TitleBar version={state.version} />
+      <div className="app">
+        <header className="app-head">
+          <nav className="tabs">
+            {TABS.map((t) => (
+              <button key={t.id} className={`tab ${tab === t.id ? 'active' : ''}`} onClick={() => setTab(t.id)}>
+                {t.label}
+              </button>
+            ))}
+          </nav>
+          <div className="head-right">
+            <UpdateBadge state={state} />
+            <button className="btn ghost" onClick={() => void api.checkForUpdates()}>
+              Check for updates
             </button>
-          ))}
-        </nav>
-        <div className="head-right">
-          <UpdateBadge state={state} />
-          <button className="btn ghost" onClick={() => void api.checkForUpdates()}>
-            Check for updates
-          </button>
-          <button className="btn" onClick={() => api.togglePanel()}>
-            {state.panelOpen ? 'Hide' : 'Show'} panel ({state.settings.hotkey})
-          </button>
-        </div>
-      </header>
+            <button className="btn" onClick={() => api.togglePanel()}>
+              {state.panelOpen ? 'Hide' : 'Show'} panel ({state.settings.hotkey})
+            </button>
+          </div>
+        </header>
 
-      {tab === 'match' && <MatchTab state={state} />}
-      {tab === 'history' && <HistoryTab state={state} />}
-      {tab === 'settings' && <SettingsTab settings={state.settings} error={state.settingsError} keyRejected={state.steamKeyRejected} />}
-      {tab === 'log' && <LogTab logs={state.logs} />}
-    </div>
+        {tab === 'match' && <MatchTab state={state} />}
+        {tab === 'history' && <HistoryTab state={state} />}
+        {tab === 'settings' && <SettingsTab settings={state.settings} error={state.settingsError} keyRejected={state.steamKeyRejected} />}
+        {tab === 'log' && <LogTab logs={state.logs} />}
+      </div>
+    </>
   )
 }
 

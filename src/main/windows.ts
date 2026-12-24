@@ -26,12 +26,15 @@ export function createMainWindow(): BrowserWindow {
     backgroundColor: '#0d1117',
     icon: iconPath(),
     autoHideMenuBar: true,
+    titleBarStyle: 'hidden', // the page draws its own, see TitleBar.tsx
     webPreferences: { preload, sandbox: true, contextIsolation: true }
   })
   win.webContents.setWindowOpenHandler(({ url }) => {
     void shell.openExternal(url)
     return { action: 'deny' }
   })
+  win.on('maximize', () => win.webContents.send('window:maximized', true))
+  win.on('unmaximize', () => win.webContents.send('window:maximized', false))
   win.on('close', (e) => {
     if (!(app as unknown as { isQuitting?: boolean }).isQuitting) {
       e.preventDefault()

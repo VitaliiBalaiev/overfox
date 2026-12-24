@@ -160,6 +160,8 @@ export function createMockApi(): OverfoxApi {
     installUpdate: () => {},
     openExternal: (url) => window.open(url, '_blank'),
     showMainWindow: () => {},
+    windowAction: () => {},
+    onMaximized: () => () => {},
     onNavigate: () => () => {}
   }
 }

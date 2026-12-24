@@ -67,7 +67,6 @@ function ViewedMatchCard({ state, match }: { state: AppState; match: ViewedMatch
           </span>
           <span>{formatDuration(info.duration)}</span>
           <span className="muted">{timeAgo(info.startTime)}</span>
-          <span className="muted small">Winrates and recent games are as of now, not as of that match.</span>
         </p>
       )}
       {match.error ? (

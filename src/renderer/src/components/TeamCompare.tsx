@@ -61,7 +61,7 @@ function Side({ name, team, className }: { name: string; team: TeamSummary; clas
       <div className="side-wr" title={`Average 30-day winrate of the players with at least ${MIN_GAMES} games`}>
         <b className={className}>{team.winrate == null ? '—' : `${team.winrate}%`}</b>
         <span className="muted tiny">
-          {team.withWinrate} of {team.players} players
+          avg winrate, 30 days · {team.withWinrate} of {team.players} players
         </span>
       </div>
     </div>

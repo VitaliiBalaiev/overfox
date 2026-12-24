@@ -1,7 +1,7 @@
 import { app, BrowserWindow, globalShortcut, ipcMain, type IpcMainEvent, Menu, shell, Tray } from 'electron'
 import { writeFile } from 'node:fs'
 import { join } from 'node:path'
-import type { MainTab, PanelRect, RosterPlayer, RosterSource, Settings } from '../shared/types'
+import type { MainTab, WindowAction, PanelRect, RosterPlayer, RosterSource, Settings } from '../shared/types'
 import { findDotaDir, findSteamAccountId, installGsiConfig, isGsiInstalled } from './dota'
 import { GsiServer, type GsiUpdate } from './gsi'
 import { LogWatcher } from './logWatcher'
@@ -509,6 +509,13 @@ function setupIpc(): void {
   ipcMain.on('update:install', () => installUpdate())
   ipcMain.on('open:external', (_e, url: string) => {
     if (/^https:\/\//.test(url)) void shell.openExternal(url)
+  })
+  ipcMain.on('window:action', (_e, action: WindowAction) => {
+    if (!mainWin) return
+    if (action === 'minimize') mainWin.minimize()
+    else if (action === 'close') mainWin.close() // hides to the tray
+    else if (mainWin.isMaximized()) mainWin.unmaximize()
+    else mainWin.maximize()
   })
   ipcMain.on('main:show', (_e, tab?: MainTab) => showMain(tab))
 }

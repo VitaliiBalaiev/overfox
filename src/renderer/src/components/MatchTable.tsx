@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { findTeammates, lineSegment, partyGroups, type LineSegment, type TeammateLink } from '../../../shared/party'
-import type { AppState, HeroInfo, HeroStat, PlayerStats, RosterPlayer, RosterSource, StatsEntry, SteamInfo, WinLoss } from '../../../shared/types'
+import type { AppState, HeroInfo, PlayerStats, RosterPlayer, RosterSource, StatsEntry, SteamInfo, WinLoss } from '../../../shared/types'
 import { LiveSetup } from './LiveSetup'
 import { PartyLines, PartyLinesBelow } from './PartyLines'
 import { PlayerDetails } from './PlayerDetails'
@@ -45,11 +45,6 @@ function isSuspicious(steam?: SteamInfo): boolean {
   return (steam.dotaHours != null && steam.dotaHours < 500) || (yearsOld != null && yearsOld < 1)
 }
 
-/** Worth a ban: played a lot and won far more often than not. */
-function isDangerous(h: HeroStat): boolean {
-  return h.games >= 20 && h.win / h.games >= 0.6
-}
-
 function Streak({ streak }: { streak: number }) {
   const n = Math.abs(streak)
   if (n < 3) return null
@@ -91,12 +86,10 @@ interface PlayerRowProps {
   teammates: TeammateLink[]
   /** one entry per party of the team: the piece of its line in this row */
   partyLines: (LineSegment | null)[]
-  /** an enemy during the draft: their best heroes can still be banned */
-  canBan: boolean
   nameOf: (accountId: number) => string
 }
 
-function PlayerRow({ player, entry, heroes, steam, teammates, partyLines, canBan, nameOf }: PlayerRowProps) {
+function PlayerRow({ player, entry, heroes, steam, teammates, partyLines, nameOf }: PlayerRowProps) {
   const [open, setOpen] = useState(false)
   const party = teammates.filter((t) => t.likelyParty)
   const current = player.heroId ? heroes[player.heroId] : undefined
@@ -109,7 +102,7 @@ function PlayerRow({ player, entry, heroes, steam, teammates, partyLines, canBan
 
   return (
     <div className={`player ${player.isMe ? 'row-me' : ''} ${open ? 'open' : ''}`}>
-      {/* The whole row toggles, so nothing inside may have its own click action. The button is for the keyboard. */}
+      {/* The whole row toggles, only the avatar has its own click action. The button is for the keyboard. */}
       <div className="row row-click" onClick={() => setOpen(!open)}>
         <button className="chevron" aria-expanded={open} aria-label="Recent matches and party">
           ›
@@ -133,7 +126,20 @@ function PlayerRow({ player, entry, heroes, steam, teammates, partyLines, canBan
         </div>
 
         <div className="cell-player">
-          {data?.avatar ? <img className="avatar" src={data.avatar} alt="" draggable={false} /> : <div className="avatar" />}
+          {anonymous ? (
+            <div className="avatar" />
+          ) : (
+            <button
+              className="avatar avatar-link"
+              title="Open the profile on OpenDota"
+              onClick={(e) => {
+                e.stopPropagation()
+                api.openExternal(`https://www.opendota.com/players/${player.accountId}`)
+              }}
+            >
+              {data?.avatar && <img src={data.avatar} alt="" draggable={false} />}
+            </button>
+          )}
           <div className="player-meta">
             <span className="name">
               <span className="ellipsis">{anonymous ? 'Anonymous' : (data?.name ?? player.name ?? `#${player.accountId}`)}</span>
@@ -200,8 +206,7 @@ function PlayerRow({ player, entry, heroes, steam, teammates, partyLines, canBan
               {data!.topHeroes.slice(0, 5).map((h) => {
                 const wr = winrate(h)
                 return (
-                  <div className={`top-hero ${isDangerous(h) ? 'dangerous' : ''}`} key={h.heroId}>
-                    {canBan && isDangerous(h) && <b className="ban">BAN</b>}
+                  <div className={`top-hero ${h.heroId === player.heroId ? 'current' : ''}`} key={h.heroId}>
                     <HeroImg hero={heroes[h.heroId]} title={`${heroes[h.heroId]?.name ?? h.heroId}: ${h.games} games, ${wr}% WR`} />
                     <span className={`small ${wrClass(wr)}`}>{wr}%</span>
                     <span className="muted tiny">{h.games}</span>
@@ -228,7 +233,6 @@ function PlayerRow({ player, entry, heroes, steam, teammates, partyLines, canBan
         <div className="details-wrap">
           <PartyLinesBelow segments={partyLines} />
           <PlayerDetails
-            accountId={player.accountId}
             data={data}
             loading={!anonymous && (!entry || entry.status === 'loading')}
             heroes={heroes}
@@ -261,8 +265,6 @@ function TeamBlock({ title, className, players, state }: { title: string; classN
     return (e?.status === 'ready' ? e.data.name : state.roster.find((p) => p.accountId === id)?.name) ?? `#${id}`
   }
   if (players.length === 0) return null
-  const myTeam = state.roster.find((p) => p.isMe)?.team ?? null
-  const drafting = state.phase === 'draft' && state.rosterSource !== 'manual' && myTeam !== null
   const ids = players.map((p) => p.accountId)
   const parties = partyGroups(ids, (id) => teammates.get(id) ?? [])
   return (
@@ -290,7 +292,6 @@ function TeamBlock({ title, className, players, state }: { title: string; classN
           steam={state.steam[p.accountId]}
           teammates={teammates.get(p.accountId) ?? []}
           partyLines={parties.map((g) => lineSegment(ids, g, p.accountId))}
-          canBan={drafting && p.team !== null && p.team !== myTeam}
           nameOf={nameOf}
         />
       ))}

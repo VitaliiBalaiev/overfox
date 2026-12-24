@@ -176,6 +176,8 @@ export interface AppState {
 
 export type MainTab = 'match' | 'history' | 'settings' | 'log'
 
+export type WindowAction = 'minimize' | 'maximize' | 'close'
+
 export interface PanelRect {
   x: number
   y: number
@@ -202,6 +204,9 @@ export interface OverfoxApi {
   installUpdate(): void
   openExternal(url: string): void
   showMainWindow(tab?: MainTab): void
+  /** buttons of the main window's own title bar */
+  windowAction(action: WindowAction): void
+  onMaximized(cb: (maximized: boolean) => void): () => void
   /** main window: the tray / overlay asks to switch to a tab */
   onNavigate(cb: (tab: MainTab) => void): () => void
 }
