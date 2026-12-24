@@ -1022,3 +1022,6 @@ textarea {
 .score-loss {
   color: var(--bad);
 }
+.details-party {
+  align-self: center;
+}
