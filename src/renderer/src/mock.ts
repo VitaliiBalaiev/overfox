@@ -59,14 +59,18 @@ function fakeStats(accountId: number, i: number): PlayerStats {
             duration: 1800 + Math.round(r() * 1500),
             role: (['carry', 'mid', 'offlane', 'soft-support', 'hard-support', 'core', 'support', null] as const)[k % 8]
           })),
-    // 1001 + 1002 are a party, 1003 met 1002 once, 1006 (enemy now) played with 1002
-    month: Array.from({ length: 12 }, (_, k) => ({
-      matchId: 8000000000 + k,
-      startTime: Date.now() / 1000 - k * 9000 - 3000,
-      win: k % 3 !== 0,
-      partySize: accountId === 1001 || accountId === 1002 ? 2 : 1,
-      mates: accountId === 1002 ? [...(k < 9 ? [1001] : []), ...(k === 4 ? [1003] : []), ...(k > 9 ? [1006] : [])] : accountId === 1001 && k < 9 ? [1002] : []
-    })),
+    // Parties: 1000 + 1003, 1001 + 1002, 1005 + 1007 + 1008. 1003 met 1002 once, 1006 (enemy now) played with 1002.
+    month: Array.from({ length: 12 }, (_, k) => {
+      const party = [[1000, 1003], [1001, 1002], [1005, 1007, 1008]].find((g) => g.includes(accountId)) ?? []
+      const met = accountId === 1002 ? (k === 4 ? [1003] : k > 9 ? [1006] : []) : []
+      return {
+        matchId: 8000000000 + k + (accountId === 1001 || accountId === 1002 ? 0 : 100 * (party[0] ?? accountId)),
+        startTime: Date.now() / 1000 - k * 9000 - 3000,
+        win: k % 3 !== 0,
+        partySize: party.length || 1,
+        mates: [...(k < 9 ? party.filter((id) => id !== accountId) : []), ...met]
+      }
+    }),
     fetchedAt: Date.now()
   }
 }

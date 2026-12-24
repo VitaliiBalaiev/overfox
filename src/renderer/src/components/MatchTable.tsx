@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react'
-import { findTeammates, type TeammateLink } from '../../../shared/party'
+import { findTeammates, lineSegment, partyGroups, type LineSegment, type TeammateLink } from '../../../shared/party'
 import type { AppState, HeroInfo, RosterPlayer, RosterSource, StatsEntry, SteamInfo, WinLoss } from '../../../shared/types'
 import { LiveSetup } from './LiveSetup'
+import { PartyLines, PartyLinesBelow } from './PartyLines'
 import { PlayerDetails } from './PlayerDetails'
-import { api, rankName, timeAgo, winrate, wrClass } from '../lib'
+import { RankIcon } from './RankIcon'
+import { api, timeAgo, winrate, wrClass } from '../lib'
 
 export function sourceLabel(src: RosterSource): string {
   switch (src) {
@@ -62,10 +64,12 @@ interface PlayerRowProps {
   heroes: AppState['heroes']
   steam?: SteamInfo
   teammates: TeammateLink[]
+  /** one entry per party of the team: the piece of its line in this row */
+  partyLines: (LineSegment | null)[]
   nameOf: (accountId: number) => string
 }
 
-function PlayerRow({ player, entry, heroes, steam, teammates, nameOf }: PlayerRowProps) {
+function PlayerRow({ player, entry, heroes, steam, teammates, partyLines, nameOf }: PlayerRowProps) {
   const [open, setOpen] = useState(false)
   const party = teammates.filter((t) => t.likelyParty)
   const current = player.heroId ? heroes[player.heroId] : undefined
@@ -81,6 +85,15 @@ function PlayerRow({ player, entry, heroes, steam, teammates, nameOf }: PlayerRo
         <button className="chevron" aria-expanded={open} aria-label="Recent matches and party">
           ›
         </button>
+        <div
+          className="cell-party"
+          title={
+            party.length > 0
+              ? `Likely party with ${party.map((t) => `${nameOf(t.accountId)} (${t.partyGames} party games in 30 days)`).join(', ')}`
+              : undefined
+          }
+        />
+        <PartyLines segments={partyLines} />
         <div className="cell-hero">
           <HeroImg hero={current} size="md" />
           {player.kda && (
@@ -97,17 +110,11 @@ function PlayerRow({ player, entry, heroes, steam, teammates, nameOf }: PlayerRo
               <span className="ellipsis">{anonymous ? 'Anonymous' : (data?.name ?? player.name ?? `#${player.accountId}`)}</span>
               {player.isMe && <span className="tag">you</span>}
             </span>
-            {party.length > 0 && (
-              <span className="party-line tiny" title="Same team in this match and often in a party over the last 30 days">
-                Party: {party.map((t) => nameOf(t.accountId)).join(', ')}
-              </span>
-            )}
-            <span className="muted small">
-              {data ? rankName(data.rankTier, data.leaderboardRank) : entry?.status === 'error' ? 'error' : anonymous ? '' : '…'}
-            </span>
             <SteamFacts steam={steam} />
           </div>
         </div>
+
+        <div className="cell-rank">{data && <RankIcon rankTier={data.rankTier} leaderboard={data.leaderboardRank} />}</div>
 
         {anonymous ? (
           <div className="cell-wide muted">🔒 Hidden player: OpenDota does not know who this is.</div>
@@ -175,14 +182,17 @@ function PlayerRow({ player, entry, heroes, steam, teammates, nameOf }: PlayerRo
         )}
       </div>
       {open && (
-        <PlayerDetails
-          accountId={player.accountId}
-          data={data}
-          loading={!anonymous && (!entry || entry.status === 'loading')}
-          heroes={heroes}
-          teammates={teammates}
-          nameOf={nameOf}
-        />
+        <div className="details-wrap">
+          <PartyLinesBelow segments={partyLines} />
+          <PlayerDetails
+            accountId={player.accountId}
+            data={data}
+            loading={!anonymous && (!entry || entry.status === 'loading')}
+            heroes={heroes}
+            teammates={teammates}
+            nameOf={nameOf}
+          />
+        </div>
       )}
     </div>
   )
@@ -208,13 +218,17 @@ function TeamBlock({ title, className, players, state }: { title: string; classN
     return (e?.status === 'ready' ? e.data.name : state.roster.find((p) => p.accountId === id)?.name) ?? `#${id}`
   }
   if (players.length === 0) return null
+  const ids = players.map((p) => p.accountId)
+  const parties = partyGroups(ids, (id) => teammates.get(id) ?? [])
   return (
     <section className="team">
       <h3 className={className}>{title}</h3>
       <div className="row row-head">
         <div />
+        <div />
         <div className="cell-hero">Hero</div>
         <div className="cell-player">Player</div>
+        <div className="cell-rank">Rank</div>
         <div className="wr-cell">7 days</div>
         <div className="wr-cell">30 days</div>
         <div className="wr-cell">6 mo.</div>
@@ -230,6 +244,7 @@ function TeamBlock({ title, className, players, state }: { title: string; classN
           heroes={state.heroes}
           steam={state.steam[p.accountId]}
           teammates={teammates.get(p.accountId) ?? []}
+          partyLines={parties.map((g) => lineSegment(ids, g, p.accountId))}
           nameOf={nameOf}
         />
       ))}

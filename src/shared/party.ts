@@ -60,3 +60,34 @@ export function findTeammates(
   }
   return links.sort((a, b) => Number(b.likelyParty) - Number(a.likelyParty) || b.games - a.games)
 }
+
+/** Groups of players (at least 2) joined by likely-party links, in the order of `ids`. */
+export function partyGroups(ids: number[], linksOf: (accountId: number) => TeammateLink[]): number[][] {
+  const groups: number[][] = []
+  const seen = new Set<number>()
+  for (const id of ids) {
+    if (seen.has(id)) continue
+    seen.add(id)
+    const group = [id]
+    for (const member of group) {
+      for (const link of linksOf(member)) {
+        if (!link.likelyParty || seen.has(link.accountId) || !ids.includes(link.accountId)) continue
+        seen.add(link.accountId)
+        group.push(link.accountId)
+      }
+    }
+    if (group.length > 1) groups.push(ids.filter((x) => group.includes(x)))
+  }
+  return groups
+}
+
+/** Which piece of a party's line a row draws; `pass` is a row between two members of that party. */
+export type LineSegment = 'start' | 'middle' | 'end' | 'pass'
+
+export function lineSegment(ids: number[], group: number[], accountId: number): LineSegment | null {
+  if (accountId === group[0]) return 'start'
+  if (accountId === group[group.length - 1]) return 'end'
+  if (group.includes(accountId)) return 'middle'
+  const row = ids.indexOf(accountId)
+  return row > ids.indexOf(group[0]) && row < ids.indexOf(group[group.length - 1]) ? 'pass' : null
+}

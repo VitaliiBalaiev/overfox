@@ -157,7 +157,8 @@ body.overlay {
 
 .row {
   display: grid;
-  grid-template-columns: 14px 64px minmax(170px, 1.3fr) 70px 70px 70px 92px minmax(220px, 1.6fr) minmax(250px, 1.7fr);
+  position: relative;
+  grid-template-columns: 14px 20px 64px minmax(170px, 1.3fr) 46px 70px 70px 70px 92px minmax(220px, 1.6fr) minmax(296px, 1.7fr);
   align-items: center;
   gap: 10px;
   padding: 6px 8px;
@@ -178,7 +179,7 @@ body.overlay {
   background: rgba(255, 122, 47, 0.08);
 }
 .cell-wide {
-  grid-column: 4 / -1;
+  grid-column: 6 / -1;
 }
 .cell-player {
   display: flex;
@@ -207,6 +208,8 @@ body.overlay {
   vertical-align: 1px;
 }
 .tag-warn {
+  display: inline-block;
+  white-space: nowrap;
   background: var(--meh);
 }
 .private {
@@ -618,9 +621,9 @@ textarea {
 }
 
 /* The row does not fit the main window at its default size; the same matches are in the expanded player. */
-@media (max-width: 1200px) {
+@media (max-width: 1400px) {
   .row {
-    grid-template-columns: 14px 64px minmax(170px, 1.3fr) 70px 70px 70px 92px minmax(220px, 1.6fr);
+    grid-template-columns: 14px 20px 64px minmax(170px, 1.3fr) 46px 70px 70px 70px 92px minmax(220px, 1.6fr);
   }
   .cell-recent {
     display: none;
@@ -691,4 +694,86 @@ textarea {
 }
 ::-webkit-scrollbar-thumb:active {
   background-color: var(--accent);
+}
+
+/* -------------------------------------------------------- party lines, rank */
+
+.cell-party {
+  align-self: stretch;
+}
+.party-seg {
+  position: absolute;
+  left: calc(33px + var(--lane) * 10px);
+  width: calc(26px - var(--lane) * 10px);
+  border: 0 solid var(--party);
+  pointer-events: none;
+}
+.lane-0 {
+  --lane: 0;
+  --party: #7cc4ff;
+}
+.lane-1 {
+  --lane: 1;
+  --party: #ffb14a;
+}
+/* The first pixel covers the divider between players. */
+.seg-start {
+  top: calc(50% - 1px);
+  bottom: 0;
+  border-width: 2px 0 0 2px;
+  border-top-left-radius: 8px;
+}
+.seg-end {
+  top: -1px;
+  bottom: calc(50% - 1px);
+  border-width: 0 0 2px 2px;
+  border-bottom-left-radius: 8px;
+}
+.seg-middle,
+.seg-pass {
+  top: -1px;
+  bottom: 0;
+  border-left-width: 2px;
+}
+.seg-middle::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--party);
+}
+.details-wrap {
+  position: relative;
+}
+.details-wrap .details {
+  padding-left: 62px;
+}
+.cell-rank {
+  text-align: center;
+}
+.rank {
+  position: relative;
+  display: inline-block;
+  width: 44px;
+  height: 44px;
+  vertical-align: middle;
+}
+.rank img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.rank b {
+  position: absolute;
+  bottom: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 4px;
+  border-radius: 4px;
+  background: #0d1117;
+  font-size: 10px;
+  line-height: 13px;
 }
