@@ -130,7 +130,9 @@ body.overlay {
 }
 .panel-body {
   overflow: auto;
-  padding: 6px 14px 14px;
+  /* The 10px scrollbar always has its place, so expanding a player does not shift the table. */
+  scrollbar-gutter: stable;
+  padding: 6px 4px 14px 14px;
 }
 .brand {
   display: flex;
@@ -335,7 +337,8 @@ body.main {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 18px 22px 30px;
+  scrollbar-gutter: stable; /* 10px, together with the padding the same as on the left */
+  padding: 18px 12px 30px 22px;
   display: flex;
   flex-direction: column;
   gap: 14px;
