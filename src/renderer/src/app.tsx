@@ -3,122 +3,19 @@ import { createRoot } from 'react-dom/client'
 import type { AppState, MainTab, Settings } from '../../shared/types'
 import { HistoryTab } from './components/HistoryTab'
 import { MatchTable, sourceLabel } from './components/MatchTable'
+import { SetupCard } from './components/SetupCard'
+import { StatusCard } from './components/StatusCard'
 import { TitleBar } from './components/TitleBar'
+import { UpdateToast } from './components/Updates'
 import { api, useAppState } from './lib'
 import './styles.css'
 
-function Check({ ok, warn, children }: { ok: boolean; warn?: boolean; children: React.ReactNode }) {
-  return (
-    <li className={ok ? 'ok' : warn ? 'warn' : 'bad'}>
-      <span className="dot" />
-      {children}
-    </li>
-  )
-}
-
-function UpdateBadge({ state }: { state: AppState }) {
-  const u = state.update
-  switch (u.state) {
-    case 'checking':
-      return <span className="muted">checking for updates…</span>
-    case 'available':
-      return <span>update {u.version} found, downloading…</span>
-    case 'downloading':
-      return <span>downloading update {u.percent}%</span>
-    case 'ready':
-      return (
-        <button className="btn primary" onClick={() => api.installUpdate()}>
-          Restart to update to {u.version}
-        </button>
-      )
-    case 'none':
-      return <span className="muted">up to date</span>
-    case 'error':
-      return (
-        <span className="muted" title={u.message}>
-          updates: {u.message.slice(0, 60)}
-        </span>
-      )
-    default:
-      return null
-  }
-}
-
 // ---------------------------------------------------------------- Match tab
 
-function StatusCard({ state }: { state: AppState }) {
-  const gsiAlive = !!state.gsiLastEventAt && Date.now() - state.gsiLastEventAt < 90_000
-  return (
-    <div className="card">
-      <h2>Status</h2>
-      <ul className="checks">
-        <Check ok={!!state.dotaPath}>{state.dotaPath ? 'Dota 2 found' : 'Dota 2 not found'}</Check>
-        <Check ok={state.gsiInstalled}>
-          Game State Integration {state.gsiInstalled ? 'installed' : 'not installed'}{' '}
-          <button className="link muted" onClick={() => void api.installGsi()}>
-            (reinstall)
-          </button>
-        </Check>
-        <Check ok={gsiAlive} warn>
-          {gsiAlive ? 'Dota is sending data' : 'No data from Dota (start the game; restart it after the first install)'}
-        </Check>
-        <Check ok={state.consoleLogFound} warn>
-          {state.consoleLogFound ? 'console.log found' : 'No console.log — add -condebug to the Dota launch options'}
-        </Check>
-        <Check ok={!!state.settings.steamApiKey && !state.steamKeyRejected} warn={!state.settings.steamApiKey}>
-          {!state.settings.steamApiKey
-            ? 'No Steam Web API key — only you will be shown'
-            : state.steamKeyRejected
-              ? 'Steam does not accept the Web API key'
-              : 'Steam Web API key set'}
-        </Check>
-      </ul>
-      <p className="muted small">
-        Phase: <b>{state.phase}</b>
-        {state.matchId && <> · match {state.matchId}</>}
-        {state.myAccountId && <> · your ID {state.myAccountId}</>}
-        {' · '}
-        {sourceLabel(state.rosterSource)}
-      </p>
-    </div>
-  )
-}
-
-function SetupCard({ hotkey }: { hotkey: string }) {
-  return (
-    <div className="card">
-      <h2>One-time setup</h2>
-      <ol className="steps">
-        <li>
-          In Dota: <b>Settings → Video → Display mode: Borderless Window</b>. The overlay is a separate window on top
-          of the game, so it cannot be seen in exclusive fullscreen.
-        </li>
-        <li>
-          Steam → Dota 2 → Properties → Launch options: add <code>-condebug</code>. Overfox reads the game server from
-          Dota's <code>console.log</code>.
-        </li>
-        <li>
-          Add a free <b>Steam Web API key</b> in Settings — Steam's API lists all 10 players and their heroes.
-        </li>
-        <li>
-          Restart Dota. In a match press <b>{hotkey}</b> to show or hide the panel.
-        </li>
-      </ol>
-      <p className="muted small">
-        Overfox does not inject anything into the game and does not read its memory. It only uses Valve's official
-        Game State Integration, Dota's text logs and public APIs (Steam, OpenDota).
-      </p>
-    </div>
-  )
-}
-
-function MatchTab({ state }: { state: AppState }) {
+function MatchTab({ state, openSettings }: { state: AppState; openSettings: (block: string) => void }) {
   return (
     <>
-      <div className="grid">
-        <StatusCard state={state} />
-        <SetupCard hotkey={state.settings.hotkey} />
-      </div>
+      <StatusCard state={state} openSettings={openSettings} />
       <div className="card">
         <div className="card-head">
           <h2>Current match</h2>
@@ -134,7 +31,8 @@ function MatchTab({ state }: { state: AppState }) {
 
 // ---------------------------------------------------------------- Settings tab
 
-function SettingsTab({ settings, error, keyRejected }: { settings: Settings; error: string | null; keyRejected: boolean }) {
+function SettingsTab({ state }: { state: AppState }) {
+  const { settings, settingsError: error, steamKeyRejected: keyRejected } = state
   // The panel look is saved on its own as soon as a slider moves, see PanelLook.
   const { panelScale, panelOpacity, ...form } = settings
   const formKey = JSON.stringify(form)
@@ -154,6 +52,7 @@ function SettingsTab({ settings, error, keyRejected }: { settings: Settings; err
   return (
     <div className="settings">
       {error && <div className="notice error-notice">{error}. Settings work until Overfox restarts.</div>}
+      <SetupCard state={state} />
       <div className="card">
         <h2>General</h2>
         <label>
@@ -169,7 +68,7 @@ function SettingsTab({ settings, error, keyRejected }: { settings: Settings; err
 
       <PanelLook scale={panelScale} opacity={panelOpacity} />
 
-      <div className="card">
+      <div className="card" id="keys">
         <h2>API keys</h2>
         <label>
           <span>
@@ -279,14 +178,21 @@ function ManualPlayers({ settings }: { settings: Settings }) {
 
 // ---------------------------------------------------------------- Log tab
 
-function LogTab({ logs }: { logs: string[] }) {
+function LogTab({ state }: { state: AppState }) {
   return (
     <div className="card">
       <h2>Event log</h2>
       <p className="hint">
         Also saved to <code>%APPDATA%\Overfox\overfox.log</code> — attach it when reporting a problem.
       </p>
-      <pre className="logs">{logs.slice().reverse().join('\n') || 'No events yet.'}</pre>
+      <p className="muted small">
+        Phase: <b>{state.phase}</b>
+        {state.matchId && <> · match {state.matchId}</>}
+        {state.myAccountId && <> · your ID {state.myAccountId}</>}
+        {' · '}
+        {sourceLabel(state.rosterSource)}
+      </p>
+      <pre className="logs">{state.logs.slice().reverse().join('\n') || 'No events yet.'}</pre>
     </div>
   )
 }
@@ -304,6 +210,14 @@ function App() {
   const state = useAppState()
   const [tab, setTab] = useState<MainTab>('match')
   const [, tick] = useState(0)
+  /** block of the Settings tab to scroll to */
+  const [block, setBlock] = useState<string | null>(null)
+  const [askedUpdate, setAskedUpdate] = useState(false)
+  useEffect(() => {
+    if (tab !== 'settings' || !block) return
+    document.getElementById(block)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    setBlock(null)
+  }, [tab, block])
   useEffect(() => {
     const t = setInterval(() => tick((n) => n + 1), 5000)
     const off = api.onNavigate(setTab)
@@ -316,7 +230,14 @@ function App() {
 
   return (
     <>
-      <TitleBar version={state.version} />
+      <TitleBar
+        version={state.version}
+        update={state.update}
+        onCheckUpdate={() => {
+          setAskedUpdate(true)
+          void api.checkForUpdates()
+        }}
+      />
       <div className="app">
         <header className="app-head">
           <nav className="tabs">
@@ -327,21 +248,26 @@ function App() {
             ))}
           </nav>
           <div className="head-right">
-            <UpdateBadge state={state} />
-            <button className="btn ghost" onClick={() => void api.checkForUpdates()}>
-              Check for updates
-            </button>
             <button className="btn" onClick={() => api.togglePanel()}>
               {state.panelOpen ? 'Hide' : 'Show'} panel ({state.settings.hotkey})
             </button>
           </div>
         </header>
 
-        {tab === 'match' && <MatchTab state={state} />}
+        {tab === 'match' && (
+          <MatchTab
+            state={state}
+            openSettings={(id) => {
+              setTab('settings')
+              setBlock(id)
+            }}
+          />
+        )}
         {tab === 'history' && <HistoryTab state={state} />}
-        {tab === 'settings' && <SettingsTab settings={state.settings} error={state.settingsError} keyRejected={state.steamKeyRejected} />}
-        {tab === 'log' && <LogTab logs={state.logs} />}
+        {tab === 'settings' && <SettingsTab state={state} />}
+        {tab === 'log' && <LogTab state={state} />}
       </div>
+      <UpdateToast update={state.update} asked={askedUpdate} onAnswered={() => setAskedUpdate(false)} />
     </>
   )
 }

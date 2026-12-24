@@ -95,6 +95,7 @@ export function createMockApi(): OverfoxApi {
     gsiInstalled: true,
     gsiLastEventAt: Date.now(),
     consoleLogFound: false,
+    exclusiveFullscreen: false,
     phase: 'draft',
     rawGameState: 'DOTA_GAMERULES_STATE_HERO_SELECTION',
     matchId: '8123456789',

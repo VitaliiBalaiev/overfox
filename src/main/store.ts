@@ -44,6 +44,7 @@ class Store extends EventEmitter {
       gsiInstalled: false,
       gsiLastEventAt: null,
       consoleLogFound: false,
+      exclusiveFullscreen: null,
       phase: 'idle',
       rawGameState: null,
       matchId: null,

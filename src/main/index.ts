@@ -2,7 +2,7 @@ import { app, BrowserWindow, globalShortcut, ipcMain, type IpcMainEvent, Menu, s
 import { writeFile } from 'node:fs'
 import { join } from 'node:path'
 import type { MainTab, WindowAction, PanelRect, RosterPlayer, RosterSource, Settings } from '../shared/types'
-import { findDotaDir, findSteamAccountId, installGsiConfig, isGsiInstalled } from './dota'
+import { findDotaDir, findSteamAccountId, installGsiConfig, isExclusiveFullscreen, isGsiInstalled } from './dota'
 import { GsiServer, type GsiUpdate } from './gsi'
 import { LogWatcher } from './logWatcher'
 import { checkSteamKey, fetchRealtimeRoster, fetchServerSteamId, getSteamInfo, SteamKeyError } from './steamRealtime'
@@ -452,7 +452,7 @@ async function setupDota(): Promise<void> {
       s.log(`Could not write the GSI config: ${(e as Error).message}`)
     }
   }
-  s.set({ gsiInstalled: isGsiInstalled(dir, s.state.settings) })
+  s.set({ gsiInstalled: TEST_MODE || isGsiInstalled(dir, s.state.settings) })
 
   logs.removeAllListeners()
   logs.on('roster', (players: RosterPlayer[]) => {
@@ -478,8 +478,10 @@ async function setupDota(): Promise<void> {
     scheduleRealtime()
   })
   logs.start(dir)
-  s.set({ consoleLogFound: logs.anyFileExists() })
-  setInterval(() => s.set({ consoleLogFound: logs.anyFileExists() }), 10000)
+  const checkSetup = async (): Promise<void> =>
+    s.set({ consoleLogFound: logs.anyFileExists(), exclusiveFullscreen: await isExclusiveFullscreen() })
+  void checkSetup()
+  setInterval(() => void checkSetup(), 10000)
 }
 
 function setupIpc(): void {
@@ -502,7 +504,7 @@ function setupIpc(): void {
   })
   ipcMain.handle('gsi:install', async () => {
     if (!s.state.dotaPath) await setupDota()
-    if (!s.state.dotaPath) return
+    if (!s.state.dotaPath || TEST_MODE) return
     installGsiConfig(s.state.dotaPath, s.state.settings)
     s.set({ gsiInstalled: true })
     s.log('GSI config reinstalled')
@@ -581,5 +583,6 @@ app.whenReady().then(async () => {
     .catch((e) => s.log(`Could not load the hero list: ${e.message}`))
 
   initUpdater()
+  if (DEMO) s.set({ update: { state: 'ready', version: '9.9.9' } })
   if (DEMO) startDemo().catch((e) => s.log(`Demo: ${(e as Error).message}`))
 })

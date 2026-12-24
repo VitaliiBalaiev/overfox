@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Settings } from '../shared/types'
 
@@ -20,12 +20,38 @@ export async function findSteamAccountId(): Promise<number | null> {
   return id > 0 ? id : null
 }
 
+function findSteamDir(): Promise<string | null> {
+  return regQuery('HKCU\\Software\\Valve\\Steam', 'SteamPath').then(
+    (dir) => dir ?? regQuery('HKLM\\SOFTWARE\\WOW6432Node\\Valve\\Steam', 'InstallPath')
+  )
+}
+
+let steamDir: Promise<string | null> | null = null
+
+/** Is Dota set to exclusive fullscreen? Reads the video settings of the Steam account that played last. */
+export async function isExclusiveFullscreen(): Promise<boolean | null> {
+  const steam = await (steamDir ??= findSteamDir())
+  if (!steam) return null
+  try {
+    const root = join(steam, 'userdata')
+    const files = readdirSync(root)
+      .map((id) => join(root, id, '570', 'local', 'cfg', 'video.txt'))
+      .filter((f) => existsSync(f))
+      .map((f) => ({ f, at: statSync(f).mtimeMs }))
+      .sort((a, b) => b.at - a.at)
+    if (files.length === 0) return null
+    const text = readFileSync(files[0].f, 'utf8')
+    const on = (name: string): boolean => new RegExp(`"setting\\.${name}"\\s+"1"`).test(text)
+    return on('fullscreen') && !on('coop_fullscreen')
+  } catch {
+    return null
+  }
+}
+
 /** Finds `<library>/steamapps/common/dota 2 beta/game/dota`. Touches nothing, only reads. */
 export async function findDotaDir(): Promise<string | null> {
   const candidates: string[] = []
-  const steamPath =
-    (await regQuery('HKCU\\Software\\Valve\\Steam', 'SteamPath')) ??
-    (await regQuery('HKLM\\SOFTWARE\\WOW6432Node\\Valve\\Steam', 'InstallPath'))
+  const steamPath = await findSteamDir()
 
   if (steamPath) {
     candidates.push(steamPath)

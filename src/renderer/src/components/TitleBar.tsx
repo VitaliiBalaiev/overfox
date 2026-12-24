@@ -1,9 +1,17 @@
 import { useEffect, useState } from 'react'
+import type { UpdateStatus } from '../../../shared/types'
 import { api } from '../lib'
 import { FoxLogo } from './FoxLogo'
+import { UpdateButton } from './Updates'
+
+interface Props {
+  version: string
+  update: UpdateStatus
+  onCheckUpdate: () => void
+}
 
 /** Replaces the Windows title bar. Dragging, double click and edge resizing still work as usual. */
-export function TitleBar({ version }: { version: string }) {
+export function TitleBar({ version, update, onCheckUpdate }: Props) {
   const [maximized, setMaximized] = useState(false)
   useEffect(() => api.onMaximized(setMaximized), [])
   return (
@@ -11,6 +19,7 @@ export function TitleBar({ version }: { version: string }) {
       <FoxLogo size={20} />
       <b>Overfox</b>
       <span className="muted small">v{version}</span>
+      <UpdateButton update={update} onCheck={onCheckUpdate} />
       <div className="win-buttons">
         <button title="Minimize" aria-label="Minimize" onClick={() => api.windowAction('minimize')}>
           <svg viewBox="0 0 12 12">

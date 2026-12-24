@@ -46,9 +46,11 @@ function missingSteps(state: AppState): React.ReactNode[] {
   return missing
 }
 
-export function LiveSetup({ state }: { state: AppState }) {
+export function LiveSetup({ state, inOverlay }: { state: AppState; inOverlay: boolean }) {
   const missing = missingSteps(state)
   if (missing.length > 0) {
+    // The Match tab has the same in StatusCard.
+    if (!inOverlay) return null
     return (
       <div className="notice">
         Missing for live matches:

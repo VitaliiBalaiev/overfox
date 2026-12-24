@@ -53,6 +53,7 @@ function friendlyError(e: unknown): string {
 }
 
 export function installUpdate(): void {
+  if (!app.isPackaged) return
   ;(app as unknown as { isQuitting?: boolean }).isQuitting = true
   autoUpdater.quitAndInstall(true, true)
 }

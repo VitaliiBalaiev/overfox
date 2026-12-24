@@ -311,7 +311,7 @@ export function MatchTable({ state, inOverlay = false }: { state: AppState; inOv
     return (
       <div className="empty">
         No players yet. As soon as you load into a match, all 10 players show up here.
-        <LiveSetup state={state} />
+        <LiveSetup state={state} inOverlay={inOverlay} />
       </div>
     )
   }
@@ -321,7 +321,7 @@ export function MatchTable({ state, inOverlay = false }: { state: AppState; inOv
   const onlyMe = roster.length === 1 && roster[0].isMe && state.rosterSource !== 'manual'
   return (
     <div className="match">
-      {onlyMe && <LiveSetup state={state} />}
+      {onlyMe && <LiveSetup state={state} inOverlay={inOverlay} />}
       {radiant.length > 0 && dire.length > 0 && <TeamCompare radiant={radiant} dire={dire} state={state} />}
       <TeamBlock title="Radiant" className="radiant" players={radiant} state={state} inOverlay={inOverlay} />
       <TeamBlock title="Dire" className="dire" players={dire} state={state} inOverlay={inOverlay} />

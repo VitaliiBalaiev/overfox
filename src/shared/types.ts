@@ -150,6 +150,8 @@ export interface AppState {
   gsiInstalled: boolean
   gsiLastEventAt: number | null
   consoleLogFound: boolean
+  /** Dota's display mode hides the panel; null when unknown */
+  exclusiveFullscreen: boolean | null
   phase: GamePhase
   rawGameState: string | null
   matchId: string | null

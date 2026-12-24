@@ -356,11 +356,6 @@ body.main {
   align-items: center;
   gap: 10px;
 }
-.grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-}
 .card {
   background: var(--card);
   border: 1px solid var(--line);
@@ -375,38 +370,6 @@ body.main {
 .card summary {
   cursor: pointer;
   font-weight: 600;
-}
-.checks {
-  list-style: none;
-  padding: 0;
-  margin: 0 0 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.checks .dot {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  margin-right: 8px;
-}
-.checks .ok .dot {
-  background: var(--great);
-}
-.checks .warn .dot {
-  background: var(--meh);
-}
-.checks .bad .dot {
-  background: var(--bad);
-}
-.steps {
-  margin: 0 0 8px;
-  padding-left: 18px;
-  line-height: 1.55;
-}
-.steps li + li {
-  margin-top: 4px;
 }
 label {
   display: flex;
@@ -1020,4 +983,170 @@ textarea {
 }
 .details-party {
   align-self: center;
+}
+
+/* --------------------------------------------------- icons, status, setup */
+
+.icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.status,
+.setup-step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.status-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.45;
+}
+.status-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+}
+.status-icon.good {
+  background: rgba(63, 209, 122, 0.13);
+  color: var(--great);
+}
+.status-icon.warn {
+  background: rgba(240, 181, 74, 0.13);
+  color: var(--meh);
+}
+.status-done {
+  display: flex;
+  gap: 12px;
+  color: var(--great);
+}
+.status-done .off {
+  color: #566375;
+}
+.status-problems {
+  border-color: rgba(240, 181, 74, 0.4);
+}
+.status-problems .status + .status {
+  margin-top: 12px;
+}
+.setup-step {
+  min-height: 52px;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+.step-mark {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #2a3441;
+  font-size: 13px;
+  font-weight: 700;
+}
+.step-mark.done {
+  background: rgba(63, 209, 122, 0.15);
+  color: var(--great);
+}
+.step-mark .icon,
+.with-icon .icon {
+  width: 15px;
+  height: 15px;
+}
+.with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ----------------------------------------------------------------- updates */
+
+.update-check,
+.update-ready {
+  -webkit-app-region: no-drag;
+  margin-left: auto;
+  border: 0;
+  cursor: pointer;
+}
+.update-check {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 28px;
+  border-radius: 7px;
+  background: none;
+  color: var(--muted);
+}
+.update-check:hover {
+  background: #222b36;
+  color: var(--text);
+}
+.update-check .icon {
+  width: 16px;
+  height: 16px;
+}
+.update-check.busy .icon {
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.update-ready {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 7px;
+  background: var(--accent);
+  color: #1b0d03;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.update-ready .icon {
+  width: 14px;
+  height: 14px;
+}
+.titlebar .win-buttons {
+  margin-left: 4px;
+}
+.toast {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 240px;
+  max-width: 360px;
+  padding: 12px 16px;
+  border: 1px solid #3a4656;
+  border-radius: 12px;
+  background: #1c2430;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+  animation: toast-in 0.2s ease-out;
+}
+.toast-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
 }
