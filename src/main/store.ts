@@ -11,6 +11,8 @@ const defaultSettings = (): Settings => ({
   openDotaApiKey: '',
   launchOnStartup: false,
   manualPlayers: '',
+  panelScale: 100,
+  panelOpacity: 100,
   gsiPort: 53000,
   gsiToken: randomBytes(12).toString('hex')
 })

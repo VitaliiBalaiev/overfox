@@ -6,7 +6,7 @@ import { api, useAppState } from './lib'
 import './styles.css'
 
 /** Tells the main process where the panel is: clicks there go to the panel, everywhere else to Dota. */
-function usePanelRect(open: boolean) {
+function usePanelRect(open: boolean, scale: number) {
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const el = ref.current
@@ -32,21 +32,26 @@ function usePanelRect(open: boolean) {
       window.removeEventListener('resize', report)
       api.setPanelRect(null)
     }
-  }, [open])
+  }, [open, scale]) // a transform does not trigger the ResizeObserver
   return ref
 }
 
 /** Panel drawn over the game. Opened and closed only with the hotkey (or the tray menu). */
 function Overlay() {
   const state = useAppState()
-  const panelRef = usePanelRect(!!state?.panelOpen)
+  const scale = (state?.settings.panelScale ?? 100) / 100
+  const panelRef = usePanelRect(!!state?.panelOpen, scale)
   if (!state || !state.panelOpen) return null
 
   const close = () => api.togglePanel(false)
 
   return (
     <div className="overlay-root">
-      <div className="panel" ref={panelRef}>
+      <div
+        className="panel"
+        ref={panelRef}
+        style={{ '--scale': scale, opacity: state.settings.panelOpacity / 100 } as React.CSSProperties}
+      >
         <header className="panel-head">
           <div className="brand">
             <FoxLogo size={22} />

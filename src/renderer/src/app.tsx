@@ -135,11 +135,14 @@ function MatchTab({ state }: { state: AppState }) {
 // ---------------------------------------------------------------- Settings tab
 
 function SettingsTab({ settings, error, keyRejected }: { settings: Settings; error: string | null; keyRejected: boolean }) {
-  const [draft, setDraft] = useState(settings)
+  // The panel look is saved on its own as soon as a slider moves, see PanelLook.
+  const { panelScale, panelOpacity, ...form } = settings
+  const formKey = JSON.stringify(form)
+  const [draft, setDraft] = useState(form)
   const [saved, setSaved] = useState(false)
-  useEffect(() => setDraft(settings), [settings])
-  const dirty = JSON.stringify(draft) !== JSON.stringify(settings)
-  const field = <K extends keyof Settings>(k: K, v: Settings[K]) => {
+  useEffect(() => setDraft(JSON.parse(formKey)), [formKey])
+  const dirty = JSON.stringify(draft) !== formKey
+  const field = <K extends keyof typeof form>(k: K, v: Settings[K]) => {
     setSaved(false)
     setDraft({ ...draft, [k]: v })
   }
@@ -163,6 +166,8 @@ function SettingsTab({ settings, error, keyRejected }: { settings: Settings; err
           Start with Windows (in the tray)
         </label>
       </div>
+
+      <PanelLook scale={panelScale} opacity={panelOpacity} />
 
       <div className="card">
         <h2>API keys</h2>
@@ -203,6 +208,41 @@ function SettingsTab({ settings, error, keyRejected }: { settings: Settings; err
       </div>
 
       <ManualPlayers settings={settings} />
+    </div>
+  )
+}
+
+/** Applied right away, so the effect is visible on the open panel. */
+function PanelLook({ scale, opacity }: { scale: number; opacity: number }) {
+  const [value, setValue] = useState({ panelScale: scale, panelOpacity: opacity })
+  useEffect(() => {
+    if (value.panelScale === scale && value.panelOpacity === opacity) return
+    const t = setTimeout(() => void api.saveSettings(value), 120)
+    return () => clearTimeout(t)
+    // Only the user's own changes are saved.
+  }, [value])
+
+  const slider = (key: keyof typeof value, label: string, min: number, max: number) => (
+    <label className="slider">
+      <span>{label}</span>
+      <input type="range" min={min} max={max} step={5} value={value[key]} onChange={(e) => setValue({ ...value, [key]: Number(e.target.value) })} />
+      <span className="muted">{value[key]}%</span>
+    </label>
+  )
+  return (
+    <div className="card">
+      <h2>Panel over the game</h2>
+      {slider('panelScale', 'Size', 60, 130)}
+      {slider('panelOpacity', 'Opacity', 40, 100)}
+      <p className="hint">Changes apply immediately. Open the panel to see them.</p>
+      <div className="actions">
+        <button className="btn ghost" onClick={() => setValue({ panelScale: 100, panelOpacity: 100 })}>
+          Reset
+        </button>
+        <button className="btn ghost" onClick={() => api.togglePanel()}>
+          Show / hide panel
+        </button>
+      </div>
     </div>
   )
 }

@@ -105,9 +105,10 @@ body.overlay {
   position: absolute;
   left: 50%;
   top: 6vh;
-  transform: translateX(-50%);
-  width: min(1320px, 94vw);
-  max-height: 86vh;
+  transform: translateX(-50%) scale(var(--scale, 1));
+  transform-origin: top center;
+  width: min(1320px, calc(94vw / var(--scale, 1)));
+  max-height: calc(86vh / var(--scale, 1));
   display: flex;
   flex-direction: column;
   background: var(--panel);
@@ -621,7 +622,7 @@ textarea {
 }
 
 /* The row does not fit the main window at its default size; the same matches are in the expanded player. */
-@media (max-width: 1400px) {
+@container (max-width: 1249px) {
   .row {
     grid-template-columns: 14px 20px 64px minmax(170px, 1.3fr) 46px 70px 70px 70px 92px minmax(220px, 1.6fr);
   }
@@ -776,4 +777,125 @@ textarea {
   background: #0d1117;
   font-size: 10px;
   line-height: 13px;
+}
+
+/* The table adapts to its own width, not to the window: the panel can be scaled. */
+.match {
+  container-type: inline-size;
+}
+
+/* ------------------------------------------------ form, tags, team compare */
+
+.streak-win {
+  background: rgba(63, 209, 122, 0.2);
+  color: var(--great);
+}
+.streak-loss {
+  background: rgba(255, 107, 94, 0.2);
+  color: var(--bad);
+}
+.tag-off {
+  background: #2a3441;
+  color: #b4c0ce;
+  white-space: nowrap;
+}
+.tag-text {
+  display: block;
+  width: fit-content;
+  margin-top: 1px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+.tag-main {
+  background: rgba(255, 177, 74, 0.16);
+  color: #ffb14a;
+}
+.tag-new {
+  background: rgba(201, 162, 255, 0.16);
+  color: #c9a2ff;
+}
+.player-meta .role {
+  font-size: 11px;
+  gap: 4px;
+}
+.player-meta .role svg {
+  width: 13px;
+  height: 13px;
+}
+.top-hero {
+  position: relative;
+}
+.dangerous {
+  border-radius: 6px;
+  background: rgba(255, 107, 94, 0.13);
+  box-shadow: 0 0 0 1.5px var(--bad);
+}
+.ban {
+  position: absolute;
+  z-index: 1;
+  top: -6px;
+  right: -5px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--bad);
+  color: #1b0503;
+  font-size: 8.5px;
+  line-height: 12px;
+}
+.compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 40px;
+  margin-top: 10px;
+}
+.side {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.side-dire {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+.side-wr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-left: auto;
+}
+.side-dire .side-wr {
+  margin: 0 auto 0 0;
+}
+.side-wr b {
+  font-size: 20px;
+  line-height: 1.1;
+}
+.compare .radiant {
+  color: var(--radiant);
+}
+.compare .dire {
+  color: var(--dire);
+}
+.compare-bar {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 2px;
+  height: 5px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.settings .actions {
+  gap: 8px;
+}
+.settings .slider {
+  display: grid;
+  grid-template-columns: 70px 1fr 46px;
+  align-items: center;
+  gap: 12px;
+}
+.slider input {
+  padding: 0;
+  accent-color: var(--accent);
 }

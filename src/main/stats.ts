@@ -143,6 +143,36 @@ function matesOf(m: OdMatch, me: number): number[] {
     .map(([, p]) => p.account_id!)
 }
 
+/** Consecutive results of the latest matches: 4 = four wins in a row, -3 = three losses. */
+export function streakOf(newestFirst: OdMatch[]): number {
+  let streak = 0
+  for (const m of newestFirst) {
+    if (m.radiant_win == null) continue
+    const step = didWin(m) ? 1 : -1
+    if (streak !== 0 && Math.sign(streak) !== step) break
+    streak += step
+  }
+  return streak
+}
+
+/** The most common role in the last 50 matches. Only parsed matches tell the lane, the rest just core / support. */
+export function mainRoleOf(newestFirst: OdMatch[]): PlayerStats['mainRole'] {
+  const known = newestFirst.slice(0, 50).flatMap((m) => {
+    const role = roleOf(m)
+    return role ? [{ role, parsed: m.lane_role != null }] : []
+  })
+  const parsed = known.filter((k) => k.parsed)
+  const roles =
+    parsed.length >= 5
+      ? parsed.map((k) => k.role)
+      : known.map((k): Role => (k.role === 'soft-support' || k.role === 'hard-support' || k.role === 'support' ? 'support' : 'core'))
+  if (roles.length < 5) return null
+  const count = new Map<Role, number>()
+  for (const r of roles) count.set(r, (count.get(r) ?? 0) + 1)
+  const [role, games] = [...count].sort((a, b) => b[1] - a[1])[0]
+  return { role, share: games / roles.length }
+}
+
 export function computeStats(accountId: number, player: OdPlayer, matches: OdMatch[]): PlayerStats {
   const now = Date.now() / 1000
   const wl = (days: number): WinLoss => {
@@ -167,8 +197,8 @@ export function computeStats(accountId: number, player: OdPlayer, matches: OdMat
     .sort((a, b) => b.games - a.games || b.win - a.win)
     .slice(0, 6)
 
-  const recent: RecentMatch[] = [...matches]
-    .sort((a, b) => b.start_time - a.start_time)
+  const newestFirst = [...matches].sort((a, b) => b.start_time - a.start_time)
+  const recent: RecentMatch[] = newestFirst
     .slice(0, 20)
     .map((m) => ({
       matchId: m.match_id,
@@ -202,6 +232,8 @@ export function computeStats(accountId: number, player: OdPlayer, matches: OdMat
     wl: { d7: wl(7), d30: wl(30), d180: wl(180) },
     topHeroes,
     heroStats,
+    streak: streakOf(newestFirst),
+    mainRole: mainRoleOf(newestFirst),
     recent,
     month,
     fetchedAt: Date.now()
@@ -212,8 +244,8 @@ export function computeStats(accountId: number, player: OdPlayer, matches: OdMat
 export async function getPlayerStats(accountId: number, apiKey: string, force = false): Promise<PlayerStats> {
   loadCache()
   const cached = cache.players[accountId]
-  // Entries cached by versions before 0.3.0 have no `month`.
-  if (!force && cached?.month && Date.now() - cached.fetchedAt < STATS_TTL) return cached
+  // Entries cached by versions before 0.5.0 have no `streak`.
+  if (!force && cached?.streak !== undefined && Date.now() - cached.fetchedAt < STATS_TTL) return cached
 
   const fields = [
     'hero_id', 'start_time', 'player_slot', 'radiant_win', 'kills', 'deaths', 'assists', 'duration',

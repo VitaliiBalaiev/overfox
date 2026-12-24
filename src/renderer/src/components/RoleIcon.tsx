@@ -25,16 +25,22 @@ const SHAPES: Record<Role, React.ReactNode> = {
   support: <path d="M6 2.500h4V6h3.500v4H10v3.500H6V10H2.500V6H6z" />
 }
 
-export function RoleIcon({ role }: { role: Role | null }) {
+export function RoleIcon({ role, share }: { role: Role | null; share?: number }) {
   if (!role) return <span className="role muted">—</span>
   const estimated = role === 'core' || role === 'support'
-  const title = estimated ? 'Lane unknown: OpenDota has not parsed this match' : 'Estimated from lane and last hits'
+  const title =
+    share !== undefined
+      ? 'Most common role in the last 50 matches, estimated from lane and last hits'
+      : estimated
+        ? 'Lane unknown: OpenDota has not parsed this match'
+        : 'Estimated from lane and last hits'
   return (
     <span className={`role role-${role}`} title={title}>
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         {SHAPES[role]}
       </svg>
       {LABELS[role]}
+      {share !== undefined && ` ${Math.round(share * 100)}%`}
     </span>
   )
 }

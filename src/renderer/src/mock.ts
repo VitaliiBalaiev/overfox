@@ -45,6 +45,9 @@ function fakeStats(accountId: number, i: number): PlayerStats {
     wl: { d7: wl(8 + i), d30: wl(40 + i * 3), d180: wl(220 + i * 10) },
     topHeroes: i === 9 ? [] : top,
     heroStats: Object.fromEntries(top.map((h) => [h.heroId, h])),
+    streak: [6, 0, -4, 3, 0, -1, 9, -3, 2, 0][i] ?? 0,
+    mainRole:
+      i === 9 ? null : { role: (['carry', 'hard-support', 'mid', 'soft-support', 'support', 'offlane', 'core', 'offlane', 'carry'] as const)[i], share: 0.45 + i * 0.06 },
     recent:
       i === 9
         ? []
@@ -112,6 +115,8 @@ export function createMockApi(): OverfoxApi {
       openDotaApiKey: '',
       launchOnStartup: false,
       manualPlayers: '',
+      panelScale: 100,
+      panelOpacity: 100,
       gsiPort: 53000,
       gsiToken: 'dev'
     },

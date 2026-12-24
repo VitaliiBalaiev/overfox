@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react'
 import { findTeammates, lineSegment, partyGroups, type LineSegment, type TeammateLink } from '../../../shared/party'
-import type { AppState, HeroInfo, RosterPlayer, RosterSource, StatsEntry, SteamInfo, WinLoss } from '../../../shared/types'
+import type { AppState, HeroInfo, HeroStat, PlayerStats, RosterPlayer, RosterSource, StatsEntry, SteamInfo, WinLoss } from '../../../shared/types'
 import { LiveSetup } from './LiveSetup'
 import { PartyLines, PartyLinesBelow } from './PartyLines'
 import { PlayerDetails } from './PlayerDetails'
 import { RankIcon } from './RankIcon'
+import { RoleIcon } from './RoleIcon'
+import { TeamCompare } from './TeamCompare'
 import { api, timeAgo, winrate, wrClass } from '../lib'
 
 export function sourceLabel(src: RosterSource): string {
@@ -43,6 +45,29 @@ function isSuspicious(steam?: SteamInfo): boolean {
   return (steam.dotaHours != null && steam.dotaHours < 500) || (yearsOld != null && yearsOld < 1)
 }
 
+/** Worth a ban: played a lot and won far more often than not. */
+function isDangerous(h: HeroStat): boolean {
+  return h.games >= 20 && h.win / h.games >= 0.6
+}
+
+function Streak({ streak }: { streak: number }) {
+  const n = Math.abs(streak)
+  if (n < 3) return null
+  return (
+    <span className={`tag streak ${streak > 0 ? 'streak-win' : 'streak-loss'}`} title={`${n} ${streak > 0 ? 'wins' : 'losses'} in a row`}>
+      {streak > 0 ? 'W' : 'L'}
+      {n}
+    </span>
+  )
+}
+
+/** Shown after two weeks without a match. */
+function daysOff(data: PlayerStats): number | null {
+  if (data.recent.length === 0) return null
+  const days = Math.floor((Date.now() / 1000 - data.recent[0].startTime) / 86400)
+  return days >= 14 ? days : null
+}
+
 function SteamFacts({ steam }: { steam?: SteamInfo }) {
   if (!steam) return null
   const parts: string[] = []
@@ -66,16 +91,20 @@ interface PlayerRowProps {
   teammates: TeammateLink[]
   /** one entry per party of the team: the piece of its line in this row */
   partyLines: (LineSegment | null)[]
+  /** an enemy during the draft: their best heroes can still be banned */
+  canBan: boolean
   nameOf: (accountId: number) => string
 }
 
-function PlayerRow({ player, entry, heroes, steam, teammates, partyLines, nameOf }: PlayerRowProps) {
+function PlayerRow({ player, entry, heroes, steam, teammates, partyLines, canBan, nameOf }: PlayerRowProps) {
   const [open, setOpen] = useState(false)
   const party = teammates.filter((t) => t.likelyParty)
   const current = player.heroId ? heroes[player.heroId] : undefined
   const data = entry?.status === 'ready' ? entry.data : null
   const heroStat = data && player.heroId ? data.heroStats[player.heroId] : undefined
   const heroWr = heroStat ? winrate(heroStat) : null
+  const isMainHero = !!heroStat && heroStat.games >= 15 && data!.topHeroes[0]?.heroId === heroStat.heroId
+  const away = data ? daysOff(data) : null
   const anonymous = player.accountId < 0 // finished match, OpenDota does not know who it was
 
   return (
@@ -109,7 +138,14 @@ function PlayerRow({ player, entry, heroes, steam, teammates, partyLines, nameOf
             <span className="name">
               <span className="ellipsis">{anonymous ? 'Anonymous' : (data?.name ?? player.name ?? `#${player.accountId}`)}</span>
               {player.isMe && <span className="tag">you</span>}
+              {data && <Streak streak={data.streak} />}
+              {away && (
+                <span className="tag tag-off" title={`Last match ${away} days ago`}>
+                  {away} d off
+                </span>
+              )}
             </span>
+            {data?.mainRole && <RoleIcon role={data.mainRole.role} share={data.mainRole.share} />}
             <SteamFacts steam={steam} />
           </div>
         </div>
@@ -144,9 +180,16 @@ function PlayerRow({ player, entry, heroes, steam, teammates, partyLines, nameOf
                   <>
                     <span className={`wr ${wrClass(heroWr)}`}>{heroWr}%</span>
                     <span className="muted small">{heroStat.games} games</span>
+                    {isMainHero && (
+                      <span className="tag-text tag-main" title="Their most played hero in the last 6 months">
+                        main hero
+                      </span>
+                    )}
                   </>
                 ) : (
-                  <span className="muted small">first game in 6 mo.</span>
+                  <span className="tag-text tag-new" title="No games on this hero in the last 6 months">
+                    new hero
+                  </span>
                 )
               ) : (
                 <span className="muted small">—</span>
@@ -157,7 +200,8 @@ function PlayerRow({ player, entry, heroes, steam, teammates, partyLines, nameOf
               {data!.topHeroes.slice(0, 5).map((h) => {
                 const wr = winrate(h)
                 return (
-                  <div className="top-hero" key={h.heroId}>
+                  <div className={`top-hero ${isDangerous(h) ? 'dangerous' : ''}`} key={h.heroId}>
+                    {canBan && isDangerous(h) && <b className="ban">BAN</b>}
                     <HeroImg hero={heroes[h.heroId]} title={`${heroes[h.heroId]?.name ?? h.heroId}: ${h.games} games, ${wr}% WR`} />
                     <span className={`small ${wrClass(wr)}`}>{wr}%</span>
                     <span className="muted tiny">{h.games}</span>
@@ -217,6 +261,8 @@ function TeamBlock({ title, className, players, state }: { title: string; classN
     return (e?.status === 'ready' ? e.data.name : state.roster.find((p) => p.accountId === id)?.name) ?? `#${id}`
   }
   if (players.length === 0) return null
+  const myTeam = state.roster.find((p) => p.isMe)?.team ?? null
+  const drafting = state.phase === 'draft' && state.rosterSource !== 'manual' && myTeam !== null
   const ids = players.map((p) => p.accountId)
   const parties = partyGroups(ids, (id) => teammates.get(id) ?? [])
   return (
@@ -244,6 +290,7 @@ function TeamBlock({ title, className, players, state }: { title: string; classN
           steam={state.steam[p.accountId]}
           teammates={teammates.get(p.accountId) ?? []}
           partyLines={parties.map((g) => lineSegment(ids, g, p.accountId))}
+          canBan={drafting && p.team !== null && p.team !== myTeam}
           nameOf={nameOf}
         />
       ))}
@@ -268,6 +315,7 @@ export function MatchTable({ state }: { state: AppState }) {
   return (
     <div className="match">
       {onlyMe && <LiveSetup state={state} />}
+      {radiant.length > 0 && dire.length > 0 && <TeamCompare radiant={radiant} dire={dire} state={state} />}
       <TeamBlock title="Radiant" className="radiant" players={radiant} state={state} />
       <TeamBlock title="Dire" className="dire" players={dire} state={state} />
       <TeamBlock title="Players" className="neutral" players={unknown} state={state} />

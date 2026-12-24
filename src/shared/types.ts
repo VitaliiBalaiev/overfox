@@ -68,6 +68,10 @@ export interface PlayerStats {
   wl: { d7: WinLoss; d30: WinLoss; d180: WinLoss }
   topHeroes: HeroStat[] // last 180 days, sorted by games
   heroStats: Record<number, HeroStat> // all heroes, last 180 days
+  /** matches won (positive) or lost (negative) in a row up to now */
+  streak: number
+  /** role played most often lately, with its share of those games (0-1) */
+  mainRole: { role: Role; share: number } | null
   recent: RecentMatch[]
   month: MonthMatch[] // last 30 days
   fetchedAt: number
@@ -100,6 +104,10 @@ export interface Settings {
   openDotaApiKey: string
   launchOnStartup: boolean
   manualPlayers: string
+  /** percent */
+  panelScale: number
+  /** percent */
+  panelOpacity: number
   gsiPort: number
   gsiToken: string
 }
