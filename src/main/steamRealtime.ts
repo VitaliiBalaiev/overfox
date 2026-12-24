@@ -10,9 +10,29 @@ import type { RosterPlayer, SteamInfo } from '../shared/types'
 export async function fetchServerSteamId(apiKey: string, steamId64: string): Promise<string | null> {
   const url = `https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/?key=${encodeURIComponent(apiKey)}&steamids=${steamId64}`
   const res = await fetch(url)
+  throwIfKeyRejected(res)
   if (!res.ok) throw new Error(`Steam GetPlayerSummaries HTTP ${res.status}`)
   const json = (await res.json()) as { response?: { players?: { gameserversteamid?: string }[] } }
   return json.response?.players?.[0]?.gameserversteamid ?? null
+}
+
+/** Steam does not accept the Web API key (mistyped, revoked or not a key at all). */
+export class SteamKeyError extends Error {
+  constructor() {
+    super('Steam rejected the Web API key')
+  }
+}
+
+function throwIfKeyRejected(res: Response): void {
+  if (res.status === 401 || res.status === 403) throw new SteamKeyError()
+}
+
+/** Throws SteamKeyError when the key is not valid. */
+export async function checkSteamKey(apiKey: string): Promise<void> {
+  const res = await fetch(
+    `https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/?key=${encodeURIComponent(apiKey)}&steamids=76561197960265729`
+  )
+  throwIfKeyRejected(res)
 }
 
 interface RealtimeResponse {
@@ -29,7 +49,8 @@ export async function fetchRealtimeRoster(
 ): Promise<{ matchId: string | null; players: RosterPlayer[] } | null> {
   const url = `https://api.steampowered.com/IDOTA2MatchStats_570/GetRealtimeStats/v1/?key=${encodeURIComponent(apiKey)}&server_steam_id=${serverSteamId}`
   const res = await fetch(url)
-  if (!res.ok) return null
+  throwIfKeyRejected(res)
+  if (!res.ok) return null // no live data for this server yet
   const json = (await res.json()) as RealtimeResponse
   const players: RosterPlayer[] = []
   for (const team of json.teams ?? []) {

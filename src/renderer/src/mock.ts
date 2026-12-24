@@ -111,6 +111,7 @@ export function createMockApi(): OverfoxApi {
       gsiPort: 53000,
       gsiToken: 'dev'
     },
+    steamKeyRejected: false,
     settingsError: null,
     update: { state: 'none' },
     logs: ['12:00:00  Mock mode — UI preview with fake data']

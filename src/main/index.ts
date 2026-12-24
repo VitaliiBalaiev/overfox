@@ -5,7 +5,7 @@ import type { MainTab, PanelRect, RosterPlayer, RosterSource, Settings } from '.
 import { findDotaDir, findSteamAccountId, installGsiConfig, isGsiInstalled } from './dota'
 import { GsiServer, type GsiUpdate } from './gsi'
 import { LogWatcher } from './logWatcher'
-import { fetchRealtimeRoster, fetchServerSteamId, getSteamInfo } from './steamRealtime'
+import { checkSteamKey, fetchRealtimeRoster, fetchServerSteamId, getSteamInfo, SteamKeyError } from './steamRealtime'
 import { ANONYMOUS_ID, getHeroes, getMatch, getPlayerStats } from './stats'
 import { store } from './store'
 import { checkForUpdates, initUpdater, installUpdate } from './updater'
@@ -266,6 +266,23 @@ function scheduleRealtime(): void {
 }
 let realtimeGeneration = 0
 
+/** Tells the user right away that the key is wrong, instead of waiting for a match that never loads. */
+async function verifySteamKey(): Promise<void> {
+  const key = s.state.settings.steamApiKey
+  if (!key) return s.set({ steamKeyRejected: false })
+  try {
+    await checkSteamKey(key)
+    if (key === s.state.settings.steamApiKey) s.set({ steamKeyRejected: false })
+  } catch (e) {
+    if (e instanceof SteamKeyError && key === s.state.settings.steamApiKey) onKeyRejected()
+  }
+}
+
+function onKeyRejected(): void {
+  if (!s.state.steamKeyRejected) s.log('Steam rejected the Web API key: copy it again from steamcommunity.com/dev/apikey')
+  s.set({ steamKeyRejected: true })
+}
+
 let realtimeMisses = 0
 async function pollRealtime(): Promise<void> {
   const key = s.state.settings.steamApiKey
@@ -302,6 +319,7 @@ async function pollRealtime(): Promise<void> {
       mergeHeroes(rt.players)
     }
   } catch (e) {
+    if (e instanceof SteamKeyError) return onKeyRejected()
     s.log(`Steam API: ${(e as Error).message}`)
   }
 }
@@ -431,7 +449,10 @@ function setupIpc(): void {
     const after = s.state.settings
     if (patch.hotkey && patch.hotkey !== before.hotkey) registerHotkey(after.hotkey)
     if (patch.launchOnStartup !== undefined) applyLoginItem(after)
-    if (patch.steamApiKey !== undefined) scheduleRealtime()
+    if (patch.steamApiKey !== undefined) {
+      void verifySteamKey()
+      scheduleRealtime()
+    }
   })
   ipcMain.handle('gsi:install', async () => {
     if (!s.state.dotaPath) await setupDota()
@@ -500,6 +521,7 @@ app.whenReady().then(async () => {
   gsi.start(settings.gsiPort, settings.gsiToken)
   registerHotkey(settings.hotkey)
   applyLoginItem(settings)
+  void verifySteamKey()
   await setupDota()
 
   getHeroes(settings.openDotaApiKey)

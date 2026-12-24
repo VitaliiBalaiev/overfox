@@ -65,8 +65,12 @@ function StatusCard({ state }: { state: AppState }) {
         <Check ok={state.consoleLogFound} warn>
           {state.consoleLogFound ? 'console.log found' : 'No console.log — add -condebug to the Dota launch options'}
         </Check>
-        <Check ok={!!state.settings.steamApiKey} warn>
-          {state.settings.steamApiKey ? 'Steam Web API key set' : 'No Steam Web API key — only you will be shown'}
+        <Check ok={!!state.settings.steamApiKey && !state.steamKeyRejected} warn={!state.settings.steamApiKey}>
+          {!state.settings.steamApiKey
+            ? 'No Steam Web API key — only you will be shown'
+            : state.steamKeyRejected
+              ? 'Steam does not accept the Web API key'
+              : 'Steam Web API key set'}
         </Check>
       </ul>
       <p className="muted small">
@@ -130,7 +134,7 @@ function MatchTab({ state }: { state: AppState }) {
 
 // ---------------------------------------------------------------- Settings tab
 
-function SettingsTab({ settings, error }: { settings: Settings; error: string | null }) {
+function SettingsTab({ settings, error, keyRejected }: { settings: Settings; error: string | null; keyRejected: boolean }) {
   const [draft, setDraft] = useState(settings)
   const [saved, setSaved] = useState(false)
   useEffect(() => setDraft(settings), [settings])
@@ -172,6 +176,7 @@ function SettingsTab({ settings, error }: { settings: Settings; error: string | 
             onChange={(e) => field('steamApiKey', e.target.value.trim())}
             placeholder="32 characters"
           />
+          {keyRejected && <span className="error small">Steam does not accept this key. Copy it again from the page below.</span>}
           <span className="hint">
             Free at{' '}
             <button className="link accent" onClick={() => api.openExternal('https://steamcommunity.com/dev/apikey')}>
@@ -299,7 +304,7 @@ function App() {
 
       {tab === 'match' && <MatchTab state={state} />}
       {tab === 'history' && <HistoryTab state={state} />}
-      {tab === 'settings' && <SettingsTab settings={state.settings} error={state.settingsError} />}
+      {tab === 'settings' && <SettingsTab settings={state.settings} error={state.settingsError} keyRejected={state.steamKeyRejected} />}
       {tab === 'log' && <LogTab logs={state.logs} />}
     </div>
   )

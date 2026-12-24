@@ -57,6 +57,7 @@ class Store extends EventEmitter {
       viewedMatch: null,
       panelOpen: false,
       settings: loadSettings(),
+      steamKeyRejected: false,
       settingsError: null,
       update: { state: 'idle' },
       logs: []

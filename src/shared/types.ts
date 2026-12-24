@@ -158,6 +158,8 @@ export interface AppState {
   viewedMatch: ViewedMatch | null
   panelOpen: boolean
   settings: Settings
+  /** Steam answered that the saved Web API key is not valid */
+  steamKeyRejected: boolean
   /** set when settings.json could not be written (settings then live only until restart) */
   settingsError: string | null
   update: UpdateStatus

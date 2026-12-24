@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { findTeammates, type TeammateLink } from '../../../shared/party'
 import type { AppState, HeroInfo, RosterPlayer, RosterSource, StatsEntry, SteamInfo, WinLoss } from '../../../shared/types'
+import { LiveSetup } from './LiveSetup'
 import { PlayerDetails } from './PlayerDetails'
 import { api, rankName, timeAgo, winrate, wrClass } from '../lib'
 
@@ -242,11 +243,7 @@ export function MatchTable({ state }: { state: AppState }) {
     return (
       <div className="empty">
         No players yet. As soon as you load into a match, all 10 players show up here.
-        <br />
-        <span className="muted small">
-          Needs the <code>-condebug</code> launch option and a Steam Web API key. You can also enter players manually
-          under Settings.
-        </span>
+        <LiveSetup state={state} />
       </div>
     )
   }
@@ -256,28 +253,7 @@ export function MatchTable({ state }: { state: AppState }) {
   const onlyMe = roster.length === 1 && roster[0].isMe && state.rosterSource !== 'manual'
   return (
     <div className="match">
-      {onlyMe && (
-        <div className="notice">
-          {state.settings.steamApiKey ? (
-            state.serverFound ? (
-              <>Waiting for Steam to share the match lobby (usually during the draft or at the start of the game)…</>
-            ) : (
-              <>
-                Game server not found yet. Make sure Dota runs with the <code>-condebug</code> launch option.
-              </>
-            )
-          ) : (
-            <>
-              Dota does not write the other players to its logs, so the lobby comes from the official Steam API.{' '}
-              <b>Add a Steam Web API key</b> in Settings (free,{' '}
-              <button className="link accent" onClick={() => api.openExternal('https://steamcommunity.com/dev/apikey')}>
-                steamcommunity.com/dev/apikey
-              </button>
-              ) and all 10 players will show up here.
-            </>
-          )}
-        </div>
-      )}
+      {onlyMe && <LiveSetup state={state} />}
       <TeamBlock title="Radiant" className="radiant" players={radiant} state={state} />
       <TeamBlock title="Dire" className="dire" players={dire} state={state} />
       <TeamBlock title="Players" className="neutral" players={unknown} state={state} />

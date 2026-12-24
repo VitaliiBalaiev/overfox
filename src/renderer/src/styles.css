@@ -658,3 +658,37 @@ textarea {
 .profile-link {
   margin-top: 12px;
 }
+
+.missing {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.empty .notice {
+  max-width: 620px;
+  margin: 14px auto 0;
+  text-align: left;
+  line-height: 1.6;
+}
+
+/* --------------------------------------------------------------- scrollbars */
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+/* The transparent border makes the thumb thinner than the area you can grab. */
+::-webkit-scrollbar-thumb {
+  background: #3a4553 content-box;
+  border: 2px solid transparent;
+  border-radius: 5px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: #566375;
+}
+::-webkit-scrollbar-thumb:active {
+  background-color: var(--accent);
+}
