@@ -36,6 +36,25 @@ function usePanelRect(open: boolean, scale: number) {
   return ref
 }
 
+/**
+ * The overlay never takes the focus from Dota, and Windows then often swallows the press of the mouse
+ * button: the page gets only the release, which is not a click. Make a click out of such a release.
+ */
+function clickOnLoneRelease(): void {
+  let pressed = false
+  window.addEventListener('mousedown', (e) => e.button === 0 && (pressed = true), true)
+  window.addEventListener(
+    'mouseup',
+    (e) => {
+      if (e.button !== 0) return
+      if (!pressed) e.target?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY }))
+      pressed = false
+    },
+    true
+  )
+}
+clickOnLoneRelease()
+
 /** Panel drawn over the game. Opened and closed only with the hotkey (or the tray menu). */
 function Overlay() {
   const state = useAppState()
@@ -72,7 +91,7 @@ function Overlay() {
           </div>
         </header>
         <div className="panel-body">
-          <MatchTable state={state} />
+          <MatchTable state={state} inOverlay />
         </div>
       </div>
     </div>

@@ -14,6 +14,7 @@ interface Props {
   faceOf: (accountId: number) => PlayerFace
   /** which party line of the table this player belongs to, for the same color */
   lane: number
+  inOverlay: boolean
 }
 
 const ROW = 46
@@ -38,7 +39,7 @@ function Score({ win, lose }: { win: number; lose: number }) {
 }
 
 /** Who of this match the player was on a team with lately: the thicker the line, the more games together. */
-export function PlayerLinks({ me, links, faceOf, lane }: Props) {
+export function PlayerLinks({ me, links, faceOf, lane, inOverlay }: Props) {
   const height = links.length * ROW
   const middle = height / 2
   const mid = (FROM_X + TO_X) / 2
@@ -58,7 +59,7 @@ export function PlayerLinks({ me, links, faceOf, lane }: Props) {
         })}
       </svg>
       <div className="links-me">
-        <PlayerAvatar {...me} />
+        <PlayerAvatar {...me} plain={inOverlay} />
       </div>
       {links.map((t, i) => {
         const face = faceOf(t.accountId)
@@ -69,7 +70,7 @@ export function PlayerLinks({ me, links, faceOf, lane }: Props) {
             style={{ top: i * ROW, height: ROW, left: TO_X }}
             title={`${face.name}${t.likelyParty ? ' (likely party)' : ''}: ${t.win} won, ${t.games - t.win} lost together, ${t.partyGames} in a party, last ${timeAgo(t.lastPlayed)}`}
           >
-            <PlayerAvatar {...face} />
+            <PlayerAvatar {...face} plain={inOverlay} />
             <div className="links-text">
               <span className="name">
                 <b className="ellipsis">{face.name}</b>

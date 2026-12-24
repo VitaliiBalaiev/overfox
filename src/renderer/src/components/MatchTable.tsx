@@ -89,9 +89,11 @@ interface PlayerRowProps {
   /** one entry per party of the team: the piece of its line in this row */
   partyLines: (LineSegment | null)[]
   faceOf: (accountId: number) => PlayerFace
+  /** the panel over the game: no avatars in the rows */
+  inOverlay: boolean
 }
 
-function PlayerRow({ player, entry, heroes, steam, teammates, partyLines, faceOf }: PlayerRowProps) {
+function PlayerRow({ player, entry, heroes, steam, teammates, partyLines, faceOf, inOverlay }: PlayerRowProps) {
   const [open, setOpen] = useState(false)
   const me = faceOf(player.accountId)
   const party = teammates.filter((t) => t.likelyParty)
@@ -129,7 +131,7 @@ function PlayerRow({ player, entry, heroes, steam, teammates, partyLines, faceOf
         </div>
 
         <div className="cell-player">
-          <PlayerAvatar {...me} />
+          {!inOverlay && <PlayerAvatar {...me} />}
           <div className="player-meta">
             <span className="name">
               <span className="ellipsis">{anonymous ? 'Anonymous' : (data?.name ?? player.name ?? `#${player.accountId}`)}</span>
@@ -193,7 +195,8 @@ function PlayerRow({ player, entry, heroes, steam, teammates, partyLines, faceOf
             </div>
 
             <div className="cell-top">
-              {data!.topHeroes.slice(0, 5).map((h) => {
+              {/* The hero of this match goes first, even if it is not one of the most played. */}
+              {[...(heroStat ? [heroStat] : []), ...data!.topHeroes.filter((h) => h.heroId !== player.heroId)].slice(0, 5).map((h) => {
                 const wr = winrate(h)
                 return (
                   <div className={`top-hero ${h.heroId === player.heroId ? 'current' : ''}`} key={h.heroId}>
@@ -229,6 +232,7 @@ function PlayerRow({ player, entry, heroes, steam, teammates, partyLines, faceOf
             teammates={teammates}
             me={me}
             faceOf={faceOf}
+            inOverlay={inOverlay}
             lane={Math.max(0, partyLines.findIndex((s) => s && s !== 'pass'))}
           />
         </div>
@@ -237,7 +241,15 @@ function PlayerRow({ player, entry, heroes, steam, teammates, partyLines, faceOf
   )
 }
 
-function TeamBlock({ title, className, players, state }: { title: string; className: string; players: RosterPlayer[]; state: AppState }) {
+interface TeamBlockProps {
+  title: string
+  className: string
+  players: RosterPlayer[]
+  state: AppState
+  inOverlay: boolean
+}
+
+function TeamBlock({ title, className, players, state, inOverlay }: TeamBlockProps) {
   // Matching up everyone's last 30 days is only worth redoing when the lobby or the stats change.
   const statsKey = state.roster
     .map((p) => {
@@ -287,13 +299,14 @@ function TeamBlock({ title, className, players, state }: { title: string; classN
           teammates={teammates.get(p.accountId) ?? []}
           partyLines={parties.map((g) => lineSegment(ids, g, p.accountId))}
           faceOf={faceOf}
+          inOverlay={inOverlay}
         />
       ))}
     </section>
   )
 }
 
-export function MatchTable({ state }: { state: AppState }) {
+export function MatchTable({ state, inOverlay = false }: { state: AppState; inOverlay?: boolean }) {
   const { roster } = state
   if (roster.length === 0) {
     return (
@@ -311,9 +324,9 @@ export function MatchTable({ state }: { state: AppState }) {
     <div className="match">
       {onlyMe && <LiveSetup state={state} />}
       {radiant.length > 0 && dire.length > 0 && <TeamCompare radiant={radiant} dire={dire} state={state} />}
-      <TeamBlock title="Radiant" className="radiant" players={radiant} state={state} />
-      <TeamBlock title="Dire" className="dire" players={dire} state={state} />
-      <TeamBlock title="Players" className="neutral" players={unknown} state={state} />
+      <TeamBlock title="Radiant" className="radiant" players={radiant} state={state} inOverlay={inOverlay} />
+      <TeamBlock title="Dire" className="dire" players={dire} state={state} inOverlay={inOverlay} />
+      <TeamBlock title="Players" className="neutral" players={unknown} state={state} inOverlay={inOverlay} />
     </div>
   )
 }

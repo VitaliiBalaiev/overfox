@@ -14,9 +14,10 @@ interface Props {
   faceOf: (accountId: number) => PlayerFace
   /** index of this player's party line in the table */
   lane: number
+  inOverlay: boolean
 }
 
-export function PlayerDetails({ data, loading, heroes, teammates, me, faceOf, lane }: Props) {
+export function PlayerDetails({ data, loading, heroes, teammates, me, faceOf, lane, inOverlay }: Props) {
   if (loading) return <div className="details muted">Loading stats…</div>
   const inLobby = new Set(teammates.map((t) => t.accountId))
   const month = new Map((data?.month ?? []).map((m) => [m.matchId, m]))
@@ -31,7 +32,7 @@ export function PlayerDetails({ data, loading, heroes, teammates, me, faceOf, la
             {hidden ? 'Unknown: match history is not available.' : 'No shared games found with anyone in this match.'}
           </p>
         ) : (
-          <PlayerLinks me={me} links={teammates} faceOf={faceOf} lane={lane} />
+          <PlayerLinks me={me} links={teammates} faceOf={faceOf} lane={lane} inOverlay={inOverlay} />
         )}
       </div>
 
