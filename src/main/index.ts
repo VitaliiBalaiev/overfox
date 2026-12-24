@@ -18,6 +18,8 @@ const STEAM64_BASE = 76561197960265728n
  * own data folder, GSI port 53099, and it never writes the GSI config into the Dota folder.
  */
 const TEST_MODE = process.env.OVERFOX_TEST === '1'
+/** OVERFOX_DEMO=1 (with OVERFOX_TEST=1): shows my last finished match in the panel as if it were live. */
+const DEMO = TEST_MODE && process.env.OVERFOX_DEMO === '1'
 if (TEST_MODE) app.setPath('userData', join(app.getPath('temp'), 'overfox-test'))
 
 // Already running (the shortcut was clicked again): that instance shows its window, see 'second-instance'.
@@ -158,6 +160,19 @@ async function openMatch(matchId: number): Promise<void> {
   } catch (e) {
     if (isCurrent()) s.set({ viewedMatch: { matchId, info: null, error: (e as Error).message } })
   }
+}
+
+async function startDemo(): Promise<void> {
+  await loadHistory()
+  const last = s.state.history.games[0]
+  if (!last) return s.log(`Demo: no finished match to show (${s.state.history.error ?? 'empty history'})`)
+  const match = await getMatch(last.matchId, s.state.settings.openDotaApiKey)
+  const roster = match.roster.map(({ kda: _kda, ...p }) => ({ ...p, isMe: p.accountId === s.state.myAccountId }))
+  s.log(`Demo: match ${last.matchId} shown as a live game`)
+  s.set({ phase: 'game', matchId: String(last.matchId), roster, rosterSource: 'steam-realtime' })
+  pruneStats()
+  togglePanel(true)
+  await loadStats(roster.map((p) => p.accountId).filter((id) => id > 0))
 }
 
 function parseManualPlayers(text: string): number[] {
@@ -566,4 +581,5 @@ app.whenReady().then(async () => {
     .catch((e) => s.log(`Could not load the hero list: ${e.message}`))
 
   initUpdater()
+  if (DEMO) startDemo().catch((e) => s.log(`Demo: ${(e as Error).message}`))
 })
