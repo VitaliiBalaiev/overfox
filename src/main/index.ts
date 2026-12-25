@@ -130,9 +130,10 @@ function pruneStats(): void {
 let historyAt = 0
 
 /** Only ranked matches can be doubled. Replays are not downloaded while Dota is in a match. */
-function checkHistoryDoubleDowns(first: number[] = []): void {
-  const ranked = s.state.history.games.filter((m) => m.ranked).map((m) => m.matchId)
-  void checkDoubleDowns([...first, ...ranked], () => !DEMO && ['draft', 'loading', 'game'].includes(s.state.phase))
+function checkHistoryDoubleDowns({ first, retryNow }: { first?: number; retryNow?: boolean } = {}): void {
+  const ranked = s.state.history.games.filter((m) => m.ranked)
+  ranked.sort((a, b) => Number(b.matchId === first) - Number(a.matchId === first))
+  void checkDoubleDowns(ranked, () => !DEMO && ['draft', 'loading', 'game'].includes(s.state.phase), retryNow)
 }
 
 async function loadHistory(force = false): Promise<void> {
@@ -152,7 +153,7 @@ async function loadHistory(force = false): Promise<void> {
     const games = older.length < before.length ? [...stats.recent, ...older] : stats.recent
     const hasMore = allTime ? games.length < allTime.win + allTime.lose : games.length >= HISTORY_PAGE
     s.set({ history: { status: 'ready', error: null, me: stats, allTime, games, hasMore } })
-    checkHistoryDoubleDowns()
+    checkHistoryDoubleDowns({ retryNow: force })
   } catch (e) {
     s.set({ history: { ...s.state.history, status: 'ready', error: (e as Error).message } })
   }
@@ -184,7 +185,7 @@ async function loadMoreHistory(): Promise<string | null> {
 async function openMatch(matchId: number): Promise<void> {
   s.set({ viewedMatch: { matchId, info: null, error: null } })
   const isCurrent = (): boolean => s.state.viewedMatch?.matchId === matchId
-  if (s.state.history.games.some((m) => m.matchId === matchId && m.ranked)) checkHistoryDoubleDowns([matchId])
+  checkHistoryDoubleDowns({ first: matchId })
   try {
     const raw = await getMatch(matchId, s.state.settings.openDotaApiKey)
     if (!isCurrent()) return

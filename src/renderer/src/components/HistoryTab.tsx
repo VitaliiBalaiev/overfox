@@ -123,7 +123,12 @@ let listScroll = 0
 
 /** My profile and last matches; clicking one shows the same player table as in a live game. */
 export function HistoryTab({ state }: { state: AppState }) {
-  useEffect(() => void api.loadHistory(), [])
+  useEffect(() => {
+    void api.loadHistory()
+    // New matches and their double downs appear by themselves while the tab is on the screen.
+    const t = setInterval(() => document.visibilityState === 'visible' && void api.loadHistory(), 5 * 60_000)
+    return () => clearInterval(t)
+  }, [])
   const viewing = !!state.viewedMatch
   useLayoutEffect(() => {
     scroller()?.scrollTo(0, viewing ? 0 : listScroll)
