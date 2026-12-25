@@ -52,32 +52,32 @@ function Profile({ me }: { me: PlayerStats }) {
 
 /** Matches under the day they were played on, with the score of that day. */
 function Days({ me, heroes }: { me: PlayerStats; heroes: AppState['heroes'] }) {
-  // The list is short, so its oldest day may be cut; `month` knows the whole day.
-  const all = new Map([...me.month, ...me.recent].map((m) => [m.matchId, m]))
   const days = [...new Set(me.recent.map((m) => dayOf(m.startTime)))]
   return days.map((day) => {
-    const played = [...all.values()].filter((m) => dayOf(m.startTime) === day)
+    const played = me.recent.filter((m) => dayOf(m.startTime) === day)
+    // The list ends after 20 games, so its oldest day may be cut: a score would be wrong there.
+    const cut = me.month.filter((m) => dayOf(m.startTime) === day).length > played.length
     const wins = played.filter((m) => m.win).length
     return (
       <section className="day" key={day}>
         <h3>
           {dayName(day)}
-          <span title={`${wins} won, ${played.length - wins} lost`}>
-            <b className="score-win">{wins}</b> – <b className="score-loss">{played.length - wins}</b>
-          </span>
+          {!cut && (
+            <span title={`${wins} won, ${played.length - wins} lost`}>
+              <b className="score-win">{wins}</b> – <b className="score-loss">{played.length - wins}</b>
+            </span>
+          )}
         </h3>
-        {me.recent
-          .filter((m) => dayOf(m.startTime) === day)
-          .map((m) => (
-            <MatchLine
-              key={m.matchId}
-              match={m}
-              hero={heroes[m.heroId]}
-              title="Show the players of this match"
-              when={clock(m.startTime)}
-              onClick={() => void api.openMatch(m.matchId)}
-            />
-          ))}
+        {played.map((m) => (
+          <MatchLine
+            key={m.matchId}
+            match={m}
+            hero={heroes[m.heroId]}
+            title="Show the players of this match"
+            when={clock(m.startTime)}
+            onClick={() => void api.openMatch(m.matchId)}
+          />
+        ))}
       </section>
     )
   })
