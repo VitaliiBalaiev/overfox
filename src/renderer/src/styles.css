@@ -1182,25 +1182,25 @@ textarea {
   border-color: #3a4656;
   color: var(--text);
 }
+/* Equal sides keep the rank and winrates in the middle of the card. */
 .profile {
-  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 20px;
+}
+.profile-me,
+.profile-stats {
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: 16px;
-  min-height: 44px;
-  /* the same room on both sides, so the refresh icon does not move the center */
-  padding: 0 46px;
+}
+.profile-me {
+  gap: 14px;
 }
 .profile .icon-btn {
-  position: absolute;
-  right: 0;
-  top: calc(50% - 16px);
-}
-.profile-sep {
-  width: 1px;
-  height: 34px;
-  background: var(--line);
+  grid-column: 3;
+  justify-self: end;
 }
 .profile .avatar {
   width: 44px;
@@ -1208,7 +1208,6 @@ textarea {
   font-size: 18px;
 }
 .profile-name {
-  max-width: 300px;
   min-width: 0;
   display: flex;
   flex-direction: column;

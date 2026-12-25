@@ -38,19 +38,22 @@ function Profile({ me, history: { games, allTime } }: { me: PlayerStats; history
   const wins = games.filter((m) => m.win).length
   return (
     <>
-      <PlayerAvatar accountId={me.accountId} name={me.name} avatar={me.avatar} />
-      <div className="profile-name">
-        <b className="ellipsis">{me.name}</b>
-        {games.length > 0 && (
-          <Score win={wins} lose={games.length - wins} title={`Won and lost in the last ${games.length} games`} />
-        )}
+      <div className="profile-me">
+        <PlayerAvatar accountId={me.accountId} name={me.name} avatar={me.avatar} />
+        <div className="profile-name">
+          <b className="ellipsis">{me.name}</b>
+          {games.length > 0 && (
+            <Score win={wins} lose={games.length - wins} title={`Won and lost in the last ${games.length} games`} />
+          )}
+        </div>
       </div>
-      <span className="profile-sep" />
-      <RankIcon rankTier={me.rankTier} leaderboard={me.leaderboardRank} />
-      <Winrate wl={me.wl.d7} label="7 days" />
-      <Winrate wl={me.wl.d30} label="30 days" />
-      <Winrate wl={me.wl.d180} label="6 months" />
-      {allTime && <Winrate wl={allTime} label="All time" />}
+      <div className="profile-stats">
+        <RankIcon rankTier={me.rankTier} leaderboard={me.leaderboardRank} />
+        <Winrate wl={me.wl.d7} label="7 days" />
+        <Winrate wl={me.wl.d30} label="30 days" />
+        <Winrate wl={me.wl.d180} label="6 months" />
+        {allTime && <Winrate wl={allTime} label="All time" />}
+      </div>
     </>
   )
 }
