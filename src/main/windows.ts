@@ -14,13 +14,27 @@ export function iconPath(): string {
   return app.isPackaged ? join(process.resourcesPath, 'icon.png') : join(app.getAppPath(), 'resources', 'icon.png')
 }
 
+/**
+ * 1360×850 on a 1920×1080 screen: wide enough for the recent games column. Larger screens get a
+ * larger window, up to a limit; smaller ones (or with Windows scaling) one that fits with a margin.
+ * `work` is the screen without the taskbar, already divided by the Windows scaling.
+ */
+export function mainWindowSize(work: { width: number; height: number }): Record<'width' | 'height' | 'minWidth' | 'minHeight', number> {
+  const grow = Math.max(1, Math.min(work.width / 1920, work.height / 1040))
+  const minWidth = Math.min(1040, work.width) // narrower than that the player table does not fit
+  const minHeight = Math.min(560, work.height)
+  return {
+    width: Math.max(minWidth, Math.round(Math.min(1360 * grow, 1700, work.width * 0.92))),
+    height: Math.max(minHeight, Math.round(Math.min(850 * grow, 1060, work.height * 0.92))),
+    minWidth,
+    minHeight
+  }
+}
+
 /** Normal window: status, settings, diagnostics. Closing it hides to tray. */
 export function createMainWindow(): BrowserWindow {
   const win = new BrowserWindow({
-    width: 1080,
-    height: 760,
-    minWidth: 1040, // narrower than that the player table does not fit
-    minHeight: 560,
+    ...mainWindowSize(screen.getPrimaryDisplay().workAreaSize),
     show: false,
     title: 'Overfox',
     backgroundColor: '#0d1117',
