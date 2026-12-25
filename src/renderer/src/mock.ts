@@ -96,6 +96,7 @@ export function createMockApi(): OverfoxApi {
     dotaPath: 'C:\\Program Files (x86)\\Steam\\steamapps\\common\\dota 2 beta\\game\\dota',
     gsiInstalled: true,
     gsiLastEventAt: Date.now(),
+    dotaRestartNeeded: false,
     consoleLogFound: false,
     exclusiveFullscreen: false,
     phase: 'draft',

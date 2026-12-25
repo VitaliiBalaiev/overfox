@@ -17,6 +17,9 @@ function problemsOf(state: AppState): Problem[] {
   if (!state.gsiInstalled) {
     list.push({ icon: 'plug', title: 'Dota is not connected', text: 'Install the connection, then restart Dota', fix: () => void api.installGsi() })
   }
+  if (state.dotaRestartNeeded) {
+    list.push({ icon: 'plug', title: 'Restart Dota', text: 'The connection was updated, and Dota reads it only when it starts' })
+  }
   if (state.exclusiveFullscreen) {
     list.push({ icon: 'screen', title: 'The panel cannot be seen in fullscreen', text: 'Switch Dota to Borderless Window', fix: 'setup' })
   }

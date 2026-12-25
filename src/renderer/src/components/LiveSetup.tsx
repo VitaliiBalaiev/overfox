@@ -36,7 +36,13 @@ function missingSteps(state: AppState): React.ReactNode[] {
       </>
     )
   }
-  if (!state.gsiLastEventAt) {
+  if (state.dotaRestartNeeded) {
+    missing.push(
+      <>
+        <b>Restart Dota.</b> The connection was updated, and Dota reads it only when it starts.
+      </>
+    )
+  } else if (!state.gsiLastEventAt) {
     missing.push(
       <>
         <b>Dota is not sending data yet.</b> Start Dota. If it was already running when you installed Overfox, restart it once.

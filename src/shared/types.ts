@@ -159,6 +159,8 @@ export interface AppState {
   dotaPath: string | null
   gsiInstalled: boolean
   gsiLastEventAt: number | null
+  /** The GSI config was written in this run and Dota, which reads it only on launch, has not used it yet */
+  dotaRestartNeeded: boolean
   consoleLogFound: boolean
   /** Dota's display mode hides the panel; null when unknown */
   exclusiveFullscreen: boolean | null

@@ -1,5 +1,6 @@
 import { createServer, type Server } from 'node:http'
 import { EventEmitter } from 'node:events'
+import type { AddressInfo } from 'node:net'
 import type { GamePhase } from '../shared/types'
 
 /** Subset of the Dota 2 Game State Integration payload that we use. */
@@ -66,13 +67,17 @@ export function parseGsi(p: GsiPayload): GsiUpdate {
   }
 }
 
+/** Tried in this order when the port from the settings is taken; 0 = any free port. */
+const FALLBACK_PORTS = [43117, 38461, 27653, 0]
+
 /** Local HTTP listener that Dota 2 POSTs game state to (127.0.0.1 only). */
 export class GsiServer extends EventEmitter {
   private server: Server | null = null
 
-  start(port: number, token: string): void {
+  /** Listens on `port`, or on another free one when it is taken. Returns the port in use. */
+  async start(port: number, token: string): Promise<number> {
     this.stop()
-    this.server = createServer((req, res) => {
+    const server = createServer((req, res) => {
       if (req.method !== 'POST') {
         res.writeHead(200).end('overfox gsi')
         return
@@ -93,12 +98,33 @@ export class GsiServer extends EventEmitter {
         }
       })
     })
-    this.server.on('error', (e) => this.emit('error', e))
-    this.server.listen(port, '127.0.0.1')
+    let failure: unknown
+    for (const candidate of [port, ...FALLBACK_PORTS]) {
+      try {
+        const used = await listen(server, candidate)
+        server.on('error', (e) => this.emit('error', e))
+        this.server = server
+        return used
+      } catch (e) {
+        failure = e
+        this.emit('error', e)
+      }
+    }
+    throw failure
   }
 
   stop(): void {
     this.server?.close()
     this.server = null
   }
+}
+
+function listen(server: Server, port: number): Promise<number> {
+  return new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(port, '127.0.0.1', () => {
+      server.off('error', reject)
+      resolve((server.address() as AddressInfo).port)
+    })
+  })
 }

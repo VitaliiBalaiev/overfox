@@ -43,6 +43,7 @@ class Store extends EventEmitter {
       dotaPath: null,
       gsiInstalled: false,
       gsiLastEventAt: null,
+      dotaRestartNeeded: false,
       consoleLogFound: false,
       exclusiveFullscreen: null,
       phase: 'idle',

@@ -250,6 +250,7 @@ function onGsi(u: GsiUpdate): void {
   if (u.steamId) mySteamId = u.steamId
   const patch: Partial<typeof prev> = {
     gsiLastEventAt: Date.now(),
+    dotaRestartNeeded: false,
     phase: u.phase,
     rawGameState: u.rawGameState,
     myAccountId: u.accountId ?? prev.myAccountId,
@@ -471,6 +472,25 @@ function applyLoginItem(settings: Settings): void {
 
 // ---------------------------------------------------------------- setup
 
+/** Another program may hold our port: Dota then has to be told the new one through its config, see setupDota. */
+async function startGsi(): Promise<void> {
+  if (TEST_MODE) s.setSettings({ gsiPort: 53099 })
+  const { gsiPort, gsiToken } = s.state.settings
+  try {
+    const port = await gsi.start(gsiPort, gsiToken)
+    if (port === gsiPort) return
+    s.log(`Port ${gsiPort} is used by another program, using ${port} instead`)
+    s.setSettings({ gsiPort: port })
+  } catch {
+    s.log('No free port for the data from Dota: live matches will not work')
+  }
+}
+
+function writeGsiConfig(dir: string): void {
+  installGsiConfig(dir, s.state.settings)
+  s.set({ gsiInstalled: true, dotaRestartNeeded: !s.state.gsiLastEventAt })
+}
+
 async function setupDota(): Promise<void> {
   const dir = await findDotaDir()
   s.set({ dotaPath: dir })
@@ -480,11 +500,10 @@ async function setupDota(): Promise<void> {
   }
   s.log(`Dota 2: ${dir}`)
   if (TEST_MODE) {
-    if (s.state.settings.gsiPort !== 53099) s.setSettings({ gsiPort: 53099 })
-    s.log('Test mode: GSI config is not written to the Dota folder, port 53099')
+    s.log('Test mode: GSI config is not written to the Dota folder')
   } else if (!isGsiInstalled(dir, s.state.settings)) {
     try {
-      installGsiConfig(dir, s.state.settings)
+      writeGsiConfig(dir)
       s.log('Installed the Game State Integration config (restart Dota if it is running)')
     } catch (e) {
       s.log(`Could not write the GSI config: ${(e as Error).message}`)
@@ -543,8 +562,7 @@ function setupIpc(): void {
   ipcMain.handle('gsi:install', async () => {
     if (!s.state.dotaPath) await setupDota()
     if (!s.state.dotaPath || TEST_MODE) return
-    installGsiConfig(s.state.dotaPath, s.state.settings)
-    s.set({ gsiInstalled: true })
+    writeGsiConfig(s.state.dotaPath)
     s.log('GSI config reinstalled')
   })
   ipcMain.handle('manual:load', () => loadManualPlayers())
@@ -611,10 +629,10 @@ app.whenReady().then(async () => {
     }
   })
   gsi.on('error', (e: Error) => s.log(`GSI server: ${e.message}`))
-  gsi.start(settings.gsiPort, settings.gsiToken)
   registerHotkey(settings.hotkey)
   applyLoginItem(settings)
   void verifySteamKey()
+  await startGsi() // before setupDota, which writes the port into the Dota config
   await setupDota()
 
   getHeroes(settings.openDotaApiKey)
