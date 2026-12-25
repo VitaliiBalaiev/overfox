@@ -202,8 +202,8 @@ function PlayerRow({ player, entry, heroes, steam, teammates, partyLines, faceOf
                 return (
                   <div className={`top-hero ${h.heroId === player.heroId ? 'current' : ''}`} key={h.heroId}>
                     <HeroImg hero={heroes[h.heroId]} title={`${heroes[h.heroId]?.name ?? h.heroId}: ${h.games} games, ${wr}% WR`} />
-                    <span className={`small ${wrClass(wr)}`}>{wr}%</span>
-                    <span className="muted tiny">{h.games}</span>
+                    <b className={wrClass(wr)}>{wr}%</b>
+                    <span className="muted">{h.games}</span>
                   </div>
                 )
               })}
