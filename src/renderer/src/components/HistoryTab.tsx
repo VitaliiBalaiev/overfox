@@ -45,6 +45,7 @@ function Profile({ me, history: { games, allTime } }: { me: PlayerStats; history
           <Score win={wins} lose={games.length - wins} title={`Won and lost in the last ${games.length} games`} />
         )}
       </div>
+      <span className="profile-sep" />
       <RankIcon rankTier={me.rankTier} leaderboard={me.leaderboardRank} />
       <Winrate wl={me.wl.d7} label="7 days" />
       <Winrate wl={me.wl.d30} label="30 days" />
