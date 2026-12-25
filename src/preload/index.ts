@@ -16,6 +16,7 @@ const api: OverfoxApi = {
   loadManualPlayers: () => ipcRenderer.invoke('manual:load'),
   refreshStats: () => ipcRenderer.invoke('stats:refresh'),
   loadHistory: (force) => ipcRenderer.invoke('history:load', force),
+  loadMoreHistory: () => ipcRenderer.invoke('history:more'),
   openMatch: (matchId) => ipcRenderer.invoke('match:open', matchId),
   closeMatch: () => ipcRenderer.send('match:close'),
   checkForUpdates: () => ipcRenderer.invoke('update:check'),

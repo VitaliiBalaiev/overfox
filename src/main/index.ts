@@ -6,7 +6,7 @@ import { findDotaDir, findSteamAccountId, installGsiConfig, isExclusiveFullscree
 import { GsiServer, type GsiUpdate } from './gsi'
 import { LogWatcher } from './logWatcher'
 import { checkSteamKey, fetchRealtimeRoster, fetchServerSteamId, getSteamInfo, SteamKeyError } from './steamRealtime'
-import { ANONYMOUS_ID, getHeroes, getMatch, getPlayerStats } from './stats'
+import { ANONYMOUS_ID, HISTORY_PAGE, getAllTime, getHeroes, getMatch, getOlderMatches, getPlayerStats } from './stats'
 import { store } from './store'
 import { checkForUpdates, initUpdater, installUpdate } from './updater'
 import { createMainWindow, createOverlayWindow, iconPath, OverlayMouse } from './windows'
@@ -136,11 +136,38 @@ async function loadHistory(force = false): Promise<void> {
     if (!s.state.myAccountId) s.set({ myAccountId: await findSteamAccountId() })
     const me = s.state.myAccountId
     if (!me) throw new Error('Sign in to Steam first, so Overfox knows whose matches to show')
-    const stats = await getPlayerStats(me, s.state.settings.openDotaApiKey, true)
+    const key = s.state.settings.openDotaApiKey
+    const [stats, allTime] = await Promise.all([getPlayerStats(me, key, true), getAllTime(me, key).catch(() => null)])
     historyAt = Date.now()
-    s.set({ history: { status: 'ready', error: null, me: stats } })
+    // Keep the older matches already loaded, unless there would be a gap before them.
+    const before = s.state.history.me?.accountId === me ? s.state.history.games : []
+    const older = before.filter((g) => !stats.recent.some((r) => r.matchId === g.matchId))
+    const games = older.length < before.length ? [...stats.recent, ...older] : stats.recent
+    const hasMore = allTime ? games.length < allTime.win + allTime.lose : games.length >= HISTORY_PAGE
+    s.set({ history: { status: 'ready', error: null, me: stats, allTime, games, hasMore } })
   } catch (e) {
     s.set({ history: { ...s.state.history, status: 'ready', error: (e as Error).message } })
+  }
+}
+
+let loadingMore = false
+
+/** Adds the next 20 older matches to the list. Only on the user's click. */
+async function loadMoreHistory(): Promise<string | null> {
+  const { me } = s.state.history
+  if (!me || loadingMore) return null
+  loadingMore = true
+  try {
+    const page = await getOlderMatches(me.accountId, s.state.history.games.length, s.state.settings.openDotaApiKey)
+    const { games } = s.state.history
+    // A match finished meanwhile shifts the pages, so one may come twice.
+    const added = page.filter((m) => !games.some((g) => g.matchId === m.matchId))
+    s.set({ history: { ...s.state.history, games: [...games, ...added], hasMore: page.length === HISTORY_PAGE } })
+    return null
+  } catch (e) {
+    return (e as Error).message
+  } finally {
+    loadingMore = false
   }
 }
 
@@ -517,6 +544,7 @@ function setupIpc(): void {
     return loadStats(ids, true)
   })
   ipcMain.handle('history:load', (_e, force?: boolean) => loadHistory(force))
+  ipcMain.handle('history:more', () => loadMoreHistory())
   ipcMain.handle('match:open', (_e, matchId: number) => openMatch(Number(matchId)))
   ipcMain.on('match:close', () => {
     s.set({ viewedMatch: null })

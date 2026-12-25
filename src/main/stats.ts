@@ -8,6 +8,8 @@ const CDN = 'https://cdn.cloudflare.steamstatic.com'
 const STATS_TTL = 60 * 60 * 1000 // 1 hour
 const HEROES_TTL = 7 * 24 * 60 * 60 * 1000
 const DAY = 24 * 60 * 60
+/** how many matches the lists of recent games show at once */
+export const HISTORY_PAGE = 20
 
 /** account id Valve uses for anonymous / bot slots */
 export const ANONYMOUS_ID = 4294967295
@@ -173,6 +175,20 @@ export function mainRoleOf(newestFirst: OdMatch[]): PlayerStats['mainRole'] {
   return { role, share: games / roles.length }
 }
 
+function toRecent(m: OdMatch): RecentMatch {
+  return {
+    matchId: m.match_id,
+    heroId: m.hero_id,
+    win: didWin(m),
+    kills: m.kills,
+    deaths: m.deaths,
+    assists: m.assists,
+    startTime: m.start_time,
+    duration: m.duration,
+    role: roleOf(m)
+  }
+}
+
 export function computeStats(accountId: number, player: OdPlayer, matches: OdMatch[]): PlayerStats {
   const now = Date.now() / 1000
   const wl = (days: number): WinLoss => {
@@ -198,19 +214,7 @@ export function computeStats(accountId: number, player: OdPlayer, matches: OdMat
     .slice(0, 6)
 
   const newestFirst = [...matches].sort((a, b) => b.start_time - a.start_time)
-  const recent: RecentMatch[] = newestFirst
-    .slice(0, 20)
-    .map((m) => ({
-      matchId: m.match_id,
-      heroId: m.hero_id,
-      win: didWin(m),
-      kills: m.kills,
-      deaths: m.deaths,
-      assists: m.assists,
-      startTime: m.start_time,
-      duration: m.duration,
-      role: roleOf(m)
-    }))
+  const recent = newestFirst.slice(0, HISTORY_PAGE).map(toRecent)
 
   const month: MonthMatch[] = matches
     .filter((m) => m.start_time >= now - 30 * DAY && m.radiant_win != null)
@@ -240,6 +244,27 @@ export function computeStats(accountId: number, player: OdPlayer, matches: OdMat
   }
 }
 
+const MATCH_FIELDS = [
+  'hero_id', 'start_time', 'player_slot', 'radiant_win', 'kills', 'deaths', 'assists', 'duration',
+  'lane_role', 'is_roaming', 'last_hits', 'party_size', 'heroes'
+]
+  .map((f) => `project=${f}`)
+  .join('&')
+
+/** Wins and losses of the whole account. */
+export function getAllTime(accountId: number, apiKey: string): Promise<WinLoss> {
+  return getJson<WinLoss>(`/players/${accountId}/wl`, apiKey)
+}
+
+/** The next page of a player's matches after the `offset` newest ones. */
+export async function getOlderMatches(accountId: number, offset: number, apiKey: string): Promise<RecentMatch[]> {
+  const matches = await getJson<OdMatch[]>(
+    `/players/${accountId}/matches?limit=${HISTORY_PAGE}&offset=${offset}&${MATCH_FIELDS}`,
+    apiKey
+  )
+  return matches.map(toRecent)
+}
+
 /** 2 requests per player: profile + all matches of the last 180 days (only the fields we need). */
 export async function getPlayerStats(accountId: number, apiKey: string, force = false): Promise<PlayerStats> {
   loadCache()
@@ -247,13 +272,9 @@ export async function getPlayerStats(accountId: number, apiKey: string, force = 
   // Entries cached by versions before 0.5.0 have no `streak`.
   if (!force && cached?.streak !== undefined && Date.now() - cached.fetchedAt < STATS_TTL) return cached
 
-  const fields = [
-    'hero_id', 'start_time', 'player_slot', 'radiant_win', 'kills', 'deaths', 'assists', 'duration',
-    'lane_role', 'is_roaming', 'last_hits', 'party_size', 'heroes'
-  ]
   const [player, matches] = await Promise.all([
     getJson<OdPlayer>(`/players/${accountId}`, apiKey),
-    getJson<OdMatch[]>(`/players/${accountId}/matches?date=180&${fields.map((f) => `project=${f}`).join('&')}`, apiKey)
+    getJson<OdMatch[]>(`/players/${accountId}/matches?date=180&${MATCH_FIELDS}`, apiKey)
   ])
   const stats = computeStats(accountId, player, Array.isArray(matches) ? matches : [])
   cache.players[accountId] = stats

@@ -107,7 +107,7 @@ export function createMockApi(): OverfoxApi {
     stats,
     steam: Object.fromEntries(roster.map((p, i) => [p.accountId, { profilePublic: i % 3 !== 1, createdAt: i % 3 === 1 ? null : 1300000000 + i * 40000000, level: i % 3 === 1 ? null : 10 + i * 7, dotaHours: i % 3 === 1 ? null : i === 9 ? 210 : 1500 + i * 900, dotaHours2w: i % 3 === 1 ? null : 12 }])),
     heroes,
-    history: { status: 'ready', error: null, me: fakeStats(1002, 2) },
+    history: { status: 'ready', error: null, me: fakeStats(1002, 2), allTime: { win: 1874, lose: 1790 }, games: fakeStats(1002, 2).recent, hasMore: true },
     viewedMatch: null,
     panelOpen: true,
     settings: {
@@ -145,6 +145,7 @@ export function createMockApi(): OverfoxApi {
     loadManualPlayers: async () => {},
     refreshStats: async () => {},
     loadHistory: async () => {},
+    loadMoreHistory: async () => new Promise((r) => setTimeout(() => r('OpenDota 500'), 800)),
     openMatch: async (matchId) =>
       set({
         viewedMatch: {

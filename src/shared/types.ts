@@ -126,6 +126,11 @@ export interface History {
   status: 'idle' | 'loading' | 'ready'
   error: string | null
   me: PlayerStats | null
+  /** all matches of the account that OpenDota knows */
+  allTime: WinLoss | null
+  /** newest first; grows by 20 with loadMoreHistory */
+  games: RecentMatch[]
+  hasMore: boolean
 }
 
 export interface MatchInfo {
@@ -200,6 +205,8 @@ export interface OverfoxApi {
   loadManualPlayers(): Promise<void>
   refreshStats(): Promise<void>
   loadHistory(force?: boolean): Promise<void>
+  /** 20 older matches; returns the error text if it failed */
+  loadMoreHistory(): Promise<string | null>
   openMatch(matchId: number): Promise<void>
   closeMatch(): void
   checkForUpdates(): Promise<void>

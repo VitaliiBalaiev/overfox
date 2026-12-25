@@ -1108,7 +1108,8 @@ textarea {
   height: 16px;
 }
 .update-check.busy .icon,
-.icon-btn.busy .icon {
+.icon-btn.busy .icon,
+.load-more .busy .icon {
   animation: spin 1s linear infinite;
 }
 @keyframes spin {
@@ -1225,4 +1226,43 @@ textarea {
 }
 .day .match-line > :last-child {
   text-align: right;
+}
+.load-more {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+.load-more::before,
+.load-more::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.load-more button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 104px;
+  padding: 5px 14px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: none;
+  color: var(--text);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.load-more button:hover {
+  border-color: #3a4656;
+  background: #222b36;
+}
+.load-more .icon {
+  width: 15px;
+  height: 15px;
+}
+.load-error {
+  text-align: center;
+  margin: 8px 0 0;
 }
