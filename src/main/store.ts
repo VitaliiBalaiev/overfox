@@ -58,6 +58,7 @@ class Store extends EventEmitter {
       heroes: {},
       history: { status: 'idle', error: null, me: null, allTime: null, games: [], hasMore: false },
       viewedMatch: null,
+      doubleDowns: {},
       panelOpen: false,
       settings: loadSettings(),
       steamKeyRejected: false,

@@ -22,6 +22,7 @@ Overfox **does not inject into the game, does not read its memory and does not m
 | The game server you are on | Dota's own `console.log` (`-condebug` launch option) | Reading a text file |
 | All 10 players and heroes | Steam Web API `GetRealtimeStats` | Official Valve API |
 | Player statistics | [OpenDota API](https://docs.opendota.com/) | Public match data |
+| Double downs in your recent ranked games | Public replays on Valve's servers | The first 3 MB of each replay, once per match and never during a game |
 
 The overlay is a separate transparent window on top of the game (like Discord or OBS overlays), not a render hook.
 

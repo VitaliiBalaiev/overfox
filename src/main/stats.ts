@@ -111,6 +111,7 @@ interface OdMatch {
   is_roaming?: boolean | null
   last_hits?: number | null
   party_size?: number | null
+  lobby_type?: number | null
   /** keyed by player slot; account_id is missing for players with private data */
   heroes?: Record<string, { account_id?: number; hero_id: number }> | null
 }
@@ -175,6 +176,9 @@ export function mainRoleOf(newestFirst: OdMatch[]): PlayerStats['mainRole'] {
   return { role, share: games / roles.length }
 }
 
+/** OpenDota numbers Radiant 0-4 and Dire 128-132. */
+const slotOf = (playerSlot: number): number => (playerSlot < 128 ? playerSlot : playerSlot - 123)
+
 function toRecent(m: OdMatch): RecentMatch {
   return {
     matchId: m.match_id,
@@ -185,7 +189,9 @@ function toRecent(m: OdMatch): RecentMatch {
     assists: m.assists,
     startTime: m.start_time,
     duration: m.duration,
-    role: roleOf(m)
+    role: roleOf(m),
+    ranked: m.lobby_type === 7,
+    slot: slotOf(m.player_slot)
   }
 }
 
@@ -246,7 +252,7 @@ export function computeStats(accountId: number, player: OdPlayer, matches: OdMat
 
 const MATCH_FIELDS = [
   'hero_id', 'start_time', 'player_slot', 'radiant_win', 'kills', 'deaths', 'assists', 'duration',
-  'lane_role', 'is_roaming', 'last_hits', 'party_size', 'heroes'
+  'lane_role', 'is_roaming', 'last_hits', 'party_size', 'heroes', 'lobby_type'
 ]
   .map((f) => `project=${f}`)
   .join('&')
@@ -299,6 +305,12 @@ interface OdMatchDetails {
   }[]
 }
 
+/** Where Valve keeps the replay; null when OpenDota does not know it. */
+export async function getReplayUrl(matchId: number, apiKey: string): Promise<string | null> {
+  const m = await getJson<{ replay_url?: string | null }>(`/matches/${matchId}`, apiKey)
+  return m.replay_url ?? null
+}
+
 const matchCache = new Map<number, MatchInfo>()
 
 /** A finished match with its 10 players. */
@@ -317,7 +329,7 @@ export async function getMatch(matchId: number, apiKey: string): Promise<MatchIn
       // Anonymous players have no id; a negative one keeps their row without looking up stats.
       accountId: p.account_id && p.account_id !== ANONYMOUS_ID ? p.account_id : -(i + 1),
       team: p.player_slot < 128 ? 0 : 1,
-      slot: i,
+      slot: slotOf(p.player_slot),
       heroId: p.hero_id || null,
       name: p.personaname ?? undefined,
       kda: { kills: p.kills, deaths: p.deaths, assists: p.assists }

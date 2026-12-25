@@ -20,6 +20,8 @@ export interface RosterPlayer {
   isMe?: boolean
   /** result of this player in a finished match */
   kda?: { kills: number; deaths: number; assists: number }
+  /** used a double down token in a finished match */
+  doubleDown?: boolean
 }
 
 export interface WinLoss {
@@ -56,6 +58,9 @@ export interface RecentMatch {
   startTime: number
   duration: number
   role: Role | null
+  ranked: boolean
+  /** 0-4 Radiant, 5-9 Dire */
+  slot: number
 }
 
 export interface PlayerStats {
@@ -171,6 +176,8 @@ export interface AppState {
   heroes: Record<number, HeroInfo>
   history: History
   viewedMatch: ViewedMatch | null
+  /** match id → slots (0-9) of the players who doubled down; only matches already checked */
+  doubleDowns: Record<number, number[]>
   panelOpen: boolean
   settings: Settings
   /** Steam answered that the saved Web API key is not valid */

@@ -60,7 +60,9 @@ function fakeStats(accountId: number, i: number): PlayerStats {
             assists: Math.round(r() * 20),
             startTime: Date.now() / 1000 - k * 9000 - 3000,
             duration: 1800 + Math.round(r() * 1500),
-            role: (['carry', 'mid', 'offlane', 'soft-support', 'hard-support', 'core', 'support', null] as const)[k % 8]
+            role: (['carry', 'mid', 'offlane', 'soft-support', 'hard-support', 'core', 'support', null] as const)[k % 8],
+            ranked: true,
+            slot: 2
           })),
     // Parties: 1000 + 1003, 1001 + 1002, 1005 + 1007 + 1008. 1003 met 1002 once, 1006 (enemy now) played with 1002.
     month: Array.from({ length: 12 }, (_, k) => {
@@ -109,6 +111,7 @@ export function createMockApi(): OverfoxApi {
     heroes,
     history: { status: 'ready', error: null, me: fakeStats(1002, 2), allTime: { win: 1874, lose: 1790 }, games: fakeStats(1002, 2).recent, hasMore: true },
     viewedMatch: null,
+    doubleDowns: Object.fromEntries(fakeStats(1002, 2).recent.map((m, i) => [m.matchId, i % 4 === 1 ? [2, 6] : []])),
     panelOpen: true,
     settings: {
       hotkey: 'Alt+Shift+D',

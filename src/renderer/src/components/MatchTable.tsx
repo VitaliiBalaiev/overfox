@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { findTeammates, lineSegment, partyGroups, type LineSegment, type TeammateLink } from '../../../shared/party'
 import type { AppState, HeroInfo, PlayerStats, RosterPlayer, RosterSource, StatsEntry, SteamInfo, WinLoss } from '../../../shared/types'
+import { DoubleDown } from './DoubleDown'
 import { LiveSetup } from './LiveSetup'
 import { PartyLines, PartyLinesBelow } from './PartyLines'
 import { PlayerAvatar } from './PlayerAvatar'
@@ -136,6 +137,7 @@ function PlayerRow({ player, entry, heroes, steam, teammates, partyLines, faceOf
             <span className="name">
               <span className="ellipsis">{anonymous ? 'Anonymous' : (data?.name ?? player.name ?? `#${player.accountId}`)}</span>
               {player.isMe && <span className="tag">you</span>}
+              {player.doubleDown && <DoubleDown />}
               {data && <Streak streak={data.streak} />}
               {away && (
                 <span className="tag tag-off" title={`Last match ${away} days ago`}>
@@ -215,6 +217,7 @@ function PlayerRow({ player, entry, heroes, steam, teammates, partyLines, faceOf
                   title={`${heroes[m.heroId]?.name ?? ''} — ${m.win ? 'Win' : 'Loss'}, ${m.kills}/${m.deaths}/${m.assists}, ${timeAgo(m.startTime)}`}
                 >
                   <HeroImg hero={heroes[m.heroId]} title="" />
+                  <b>{m.win ? 'W' : 'L'}</b>
                 </span>
               ))}
             </div>

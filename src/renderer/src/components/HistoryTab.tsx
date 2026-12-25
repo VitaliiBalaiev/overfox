@@ -59,8 +59,9 @@ function Profile({ me, history: { games, allTime } }: { me: PlayerStats; history
 }
 
 /** Matches under the day they were played on, with the score of that day. */
-function Days({ history, month, heroes }: { history: History; month: PlayerStats['month']; heroes: AppState['heroes'] }) {
-  const { games, hasMore } = history
+function Days({ state, month }: { state: AppState; month: PlayerStats['month'] }) {
+  const { heroes, doubleDowns } = state
+  const { games, hasMore } = state.history
   const days = [...new Set(games.map((m) => dayOf(m.startTime)))]
   return days.map((day, i) => {
     const played = games.filter((m) => dayOf(m.startTime) === day)
@@ -84,6 +85,7 @@ function Days({ history, month, heroes }: { history: History; month: PlayerStats
             hero={heroes[m.heroId]}
             title="Show the players of this match"
             when={clock(m.startTime)}
+            doubleDown={doubleDowns[m.matchId]?.includes(m.slot)}
             onClick={() => {
               listScroll = scroller()?.scrollTop ?? 0
               void api.openMatch(m.matchId)
@@ -147,7 +149,7 @@ export function HistoryTab({ state }: { state: AppState }) {
       </div>
       {error && <p className="error">{error}</p>}
       {me && games.length > 0 ? (
-        <Days history={state.history} month={me.month} heroes={state.heroes} />
+        <Days state={state} month={me.month} />
       ) : (
         !error && (
           <p className="muted">
@@ -166,6 +168,7 @@ export function HistoryTab({ state }: { state: AppState }) {
 
 function ViewedMatchCard({ state, match }: { state: AppState; match: ViewedMatch }) {
   const { info } = match
+  const doubled = state.doubleDowns[match.matchId]
   return (
     <div className="card">
       <div className="card-head">
@@ -198,7 +201,7 @@ function ViewedMatchCard({ state, match }: { state: AppState; match: ViewedMatch
       ) : !info ? (
         <p className="muted">Loading the match…</p>
       ) : (
-        <MatchTable state={{ ...state, roster: info.roster, rosterSource: 'manual' }} />
+        <MatchTable state={{ ...state, roster: info.roster.map((p) => ({ ...p, doubleDown: doubled?.includes(p.slot ?? -1) })), rosterSource: 'manual' }} />
       )}
     </div>
   )

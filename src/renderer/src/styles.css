@@ -286,25 +286,37 @@ body.overlay {
 .player .cell-recent {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 4px;
-  height: 23px;
+  gap: 10px 5px;
+  height: 41px;
   overflow: hidden;
 }
 .recent {
-  border-left: 3px solid;
-  border-radius: 3px;
+  width: 44px;
+  height: 41px;
+  border-radius: 5px;
   overflow: hidden;
 }
-.recent.win {
-  border-color: var(--great);
-}
-.recent.loss {
-  border-color: var(--bad);
-}
 .recent .hero-sm {
-  width: 41px;
-  height: 23px;
+  width: 44px;
+  height: 25px;
   border-radius: 0;
+}
+.recent b {
+  display: block;
+  border-top: 2px solid;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 14px;
+  text-align: center;
+}
+.recent.win b {
+  background: rgba(63, 209, 122, 0.15);
+  color: var(--great);
+}
+.recent.loss b {
+  border-color: #8d443e;
+  background: rgba(255, 107, 94, 0.08);
+  color: #c9675e;
 }
 .recent.loss .hero-sm {
   filter: grayscale(0.85) brightness(0.65);
@@ -1292,4 +1304,15 @@ textarea {
 .load-error {
   text-align: center;
   margin: 8px 0 0;
+}
+.tag-double {
+  flex: none;
+  background: rgba(240, 181, 74, 0.18);
+  color: #ffc766;
+  font-weight: 700;
+}
+.match-hero {
+  display: flex;
+  align-items: center;
+  min-width: 0;
 }

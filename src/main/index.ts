@@ -3,6 +3,7 @@ import { writeFile } from 'node:fs'
 import { join } from 'node:path'
 import type { MainTab, WindowAction, PanelRect, RosterPlayer, RosterSource, Settings } from '../shared/types'
 import { findDotaDir, findSteamAccountId, installGsiConfig, isExclusiveFullscreen, isGsiInstalled } from './dota'
+import { checkDoubleDowns, loadDoubleDownCache } from './doubleDown'
 import { GsiServer, type GsiUpdate } from './gsi'
 import { LogWatcher } from './logWatcher'
 import { checkSteamKey, fetchRealtimeRoster, fetchServerSteamId, getSteamInfo, SteamKeyError } from './steamRealtime'
@@ -128,9 +129,15 @@ function pruneStats(): void {
 
 let historyAt = 0
 
+/** Only ranked matches can be doubled. Replays are not downloaded while Dota is in a match. */
+function checkHistoryDoubleDowns(first: number[] = []): void {
+  const ranked = s.state.history.games.filter((m) => m.ranked).map((m) => m.matchId)
+  void checkDoubleDowns([...first, ...ranked], () => !DEMO && ['draft', 'loading', 'game'].includes(s.state.phase))
+}
+
 async function loadHistory(force = false): Promise<void> {
   if (s.state.history.status === 'loading') return
-  if (!force && Date.now() - historyAt < 2 * 60_000) return
+  if (!force && Date.now() - historyAt < 2 * 60_000) return checkHistoryDoubleDowns()
   s.set({ history: { ...s.state.history, status: 'loading', error: null } })
   try {
     if (!s.state.myAccountId) s.set({ myAccountId: await findSteamAccountId() })
@@ -145,6 +152,7 @@ async function loadHistory(force = false): Promise<void> {
     const games = older.length < before.length ? [...stats.recent, ...older] : stats.recent
     const hasMore = allTime ? games.length < allTime.win + allTime.lose : games.length >= HISTORY_PAGE
     s.set({ history: { status: 'ready', error: null, me: stats, allTime, games, hasMore } })
+    checkHistoryDoubleDowns()
   } catch (e) {
     s.set({ history: { ...s.state.history, status: 'ready', error: (e as Error).message } })
   }
@@ -163,6 +171,7 @@ async function loadMoreHistory(): Promise<string | null> {
     // A match finished meanwhile shifts the pages, so one may come twice.
     const added = page.filter((m) => !games.some((g) => g.matchId === m.matchId))
     s.set({ history: { ...s.state.history, games: [...games, ...added], hasMore: page.length === HISTORY_PAGE } })
+    checkHistoryDoubleDowns()
     return null
   } catch (e) {
     return (e as Error).message
@@ -175,6 +184,7 @@ async function loadMoreHistory(): Promise<string | null> {
 async function openMatch(matchId: number): Promise<void> {
   s.set({ viewedMatch: { matchId, info: null, error: null } })
   const isCurrent = (): boolean => s.state.viewedMatch?.matchId === matchId
+  if (s.state.history.games.some((m) => m.matchId === matchId && m.ranked)) checkHistoryDoubleDowns([matchId])
   try {
     const raw = await getMatch(matchId, s.state.settings.openDotaApiKey)
     if (!isCurrent()) return
@@ -610,6 +620,7 @@ app.whenReady().then(async () => {
     .then((heroes) => s.set({ heroes }))
     .catch((e) => s.log(`Could not load the hero list: ${e.message}`))
 
+  loadDoubleDownCache()
   initUpdater()
   if (DEMO) s.set({ update: { state: 'ready', version: '9.9.9' } })
   if (DEMO) startDemo().catch((e) => s.log(`Demo: ${(e as Error).message}`))
