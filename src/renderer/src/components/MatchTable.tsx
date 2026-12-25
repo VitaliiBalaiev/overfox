@@ -208,7 +208,7 @@ function PlayerRow({ player, entry, heroes, steam, teammates, partyLines, faceOf
             </div>
 
             <div className="cell-recent">
-              {data!.recent.slice(0, 10).map((m) => (
+              {data!.recent.slice(0, 12).map((m) => (
                 <span
                   key={m.matchId}
                   className={`recent ${m.win ? 'win' : 'loss'}`}
