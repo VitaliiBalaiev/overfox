@@ -8,12 +8,14 @@ interface Props {
   hero?: HeroInfo
   title: string
   onClick: () => void
+  /** instead of "2 h ago" */
+  when?: string
   /** who they played with */
   children?: React.ReactNode
 }
 
 /** One finished match of a player as a clickable line. */
-export function MatchLine({ match: m, hero, title, onClick, children }: Props) {
+export function MatchLine({ match: m, hero, title, onClick, when, children }: Props) {
   return (
     <button className={`match-line ${m.win ? 'win' : 'loss'}`} title={title} onClick={onClick}>
       <HeroImg hero={hero} />
@@ -25,7 +27,7 @@ export function MatchLine({ match: m, hero, title, onClick, children }: Props) {
       <span>{formatDuration(m.duration)}</span>
       <RoleIcon role={m.role} />
       <span className="ellipsis small party-line">{children}</span>
-      <span className="muted small">{timeAgo(m.startTime)}</span>
+      <span className="muted small">{when ?? timeAgo(m.startTime)}</span>
     </button>
   )
 }

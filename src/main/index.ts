@@ -136,9 +136,9 @@ async function loadHistory(force = false): Promise<void> {
     if (!s.state.myAccountId) s.set({ myAccountId: await findSteamAccountId() })
     const me = s.state.myAccountId
     if (!me) throw new Error('Sign in to Steam first, so Overfox knows whose matches to show')
-    const { recent } = await getPlayerStats(me, s.state.settings.openDotaApiKey, true)
+    const stats = await getPlayerStats(me, s.state.settings.openDotaApiKey, true)
     historyAt = Date.now()
-    s.set({ history: { status: 'ready', error: null, games: recent } })
+    s.set({ history: { status: 'ready', error: null, me: stats } })
   } catch (e) {
     s.set({ history: { ...s.state.history, status: 'ready', error: (e as Error).message } })
   }
@@ -164,7 +164,7 @@ async function openMatch(matchId: number): Promise<void> {
 
 async function startDemo(): Promise<void> {
   await loadHistory()
-  const last = s.state.history.games[0]
+  const last = s.state.history.me?.recent[0]
   if (!last) return s.log(`Demo: no finished match to show (${s.state.history.error ?? 'empty history'})`)
   const match = await getMatch(last.matchId, s.state.settings.openDotaApiKey)
   const roster = match.roster.map(({ kda: _kda, ...p }) => ({ ...p, isMe: p.accountId === s.state.myAccountId }))

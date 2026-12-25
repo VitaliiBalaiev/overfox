@@ -121,11 +121,11 @@ export type UpdateStatus =
   | { state: 'none' }
   | { state: 'error'; message: string }
 
-/** The user's own last matches */
+/** The user's own profile and last matches */
 export interface History {
   status: 'idle' | 'loading' | 'ready'
   error: string | null
-  games: RecentMatch[]
+  me: PlayerStats | null
 }
 
 export interface MatchInfo {

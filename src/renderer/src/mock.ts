@@ -107,7 +107,7 @@ export function createMockApi(): OverfoxApi {
     stats,
     steam: Object.fromEntries(roster.map((p, i) => [p.accountId, { profilePublic: i % 3 !== 1, createdAt: i % 3 === 1 ? null : 1300000000 + i * 40000000, level: i % 3 === 1 ? null : 10 + i * 7, dotaHours: i % 3 === 1 ? null : i === 9 ? 210 : 1500 + i * 900, dotaHours2w: i % 3 === 1 ? null : 12 }])),
     heroes,
-    history: { status: 'ready', error: null, games: fakeStats(1002, 2).recent },
+    history: { status: 'ready', error: null, me: fakeStats(1002, 2) },
     viewedMatch: null,
     panelOpen: true,
     settings: {

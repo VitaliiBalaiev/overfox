@@ -1107,7 +1107,8 @@ textarea {
   width: 16px;
   height: 16px;
 }
-.update-check.busy .icon {
+.update-check.busy .icon,
+.icon-btn.busy .icon {
   animation: spin 1s linear infinite;
 }
 @keyframes spin {
@@ -1161,4 +1162,67 @@ textarea {
     opacity: 0;
     transform: translateY(10px);
   }
+}
+
+/* ------------------------------------------------------------ recent games */
+
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.icon-btn:hover {
+  border-color: #3a4656;
+  color: var(--text);
+}
+.profile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.profile .icon-btn {
+  margin-left: auto;
+}
+.profile .avatar {
+  width: 44px;
+  height: 44px;
+  font-size: 18px;
+}
+.profile-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 16px;
+}
+.profile-name .score {
+  width: 180px;
+  max-width: none;
+}
+.profile-wr {
+  display: flex;
+  flex-direction: column;
+  min-width: 48px;
+  line-height: 1.35;
+}
+.day {
+  margin-top: 14px;
+}
+.day h3 {
+  display: flex;
+  gap: 10px;
+  margin: 0 0 5px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.day .match-line > :last-child {
+  text-align: right;
 }
