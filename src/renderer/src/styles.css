@@ -272,9 +272,18 @@ body.overlay {
   color: var(--muted);
 }
 
-.cell-top {
+.cell-top,
+.cell-recent {
+  text-align: center;
+}
+.player .cell-top {
   display: flex;
+  justify-content: center;
   gap: 6px;
+}
+.cell-top .hero-sm {
+  width: 38px;
+  height: 21px;
 }
 .top-hero {
   display: flex;
@@ -286,19 +295,20 @@ body.overlay {
 .player .cell-recent {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 5px;
-  height: 41px;
+  justify-content: center;
+  gap: 10px 4px;
+  height: 37px;
   overflow: hidden;
 }
 .recent {
-  width: 44px;
-  height: 41px;
+  width: 38px;
+  height: 37px;
   border-radius: 5px;
   overflow: hidden;
 }
 .recent .hero-sm {
-  width: 44px;
-  height: 25px;
+  width: 38px;
+  height: 21px;
   border-radius: 0;
 }
 .recent b {
@@ -1307,12 +1317,32 @@ textarea {
 }
 .tag-double {
   flex: none;
-  background: rgba(240, 181, 74, 0.18);
-  color: #ffc766;
-  font-weight: 700;
+  background: var(--meh);
+  color: #241600;
+  font-weight: 800;
 }
-.match-hero {
+/* Win / Loss and ×2 as one plate; the text stays in line with the other results. */
+.result.doubled {
   display: flex;
-  align-items: center;
-  min-width: 0;
+  margin-left: -7px;
+  line-height: 20px;
+}
+.result.doubled > span {
+  padding: 0 7px;
+  border-radius: 6px 0 0 6px;
+}
+.win .result.doubled > :first-child {
+  background: rgba(63, 209, 122, 0.15);
+}
+.loss .result.doubled > :first-child {
+  background: rgba(255, 107, 94, 0.15);
+}
+.result.doubled > .tag-double {
+  margin: 0;
+  border-radius: 0 6px 6px 0;
+  font-size: 13px;
+}
+/* A wider result column than in the expanded player: ×2 has to fit. */
+.history {
+  --match-columns: 36px minmax(90px, 1.1fr) 80px 82px 46px 112px minmax(0, 1.2fr) 82px;
 }

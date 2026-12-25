@@ -21,11 +21,11 @@ export function MatchLine({ match: m, hero, title, onClick, when, doubleDown, ch
   return (
     <button className={`match-line ${m.win ? 'win' : 'loss'}`} title={title} onClick={onClick}>
       <HeroImg hero={hero} />
-      <span className="match-hero">
-        <span className="ellipsis">{hero?.name ?? 'Unknown hero'}</span>
+      <span className="ellipsis">{hero?.name ?? 'Unknown hero'}</span>
+      <span className={`result ${doubleDown ? 'doubled' : ''}`}>
+        <span>{m.win ? 'Win' : 'Loss'}</span>
         {doubleDown && <DoubleDown />}
       </span>
-      <span className="result">{m.win ? 'Win' : 'Loss'}</span>
       <span>
         {m.kills} / {m.deaths} / {m.assists}
       </span>

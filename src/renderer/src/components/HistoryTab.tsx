@@ -134,7 +134,7 @@ export function HistoryTab({ state }: { state: AppState }) {
   const { me, games, hasMore, status, error } = state.history
   const loading = status === 'loading'
   return (
-    <div className="card">
+    <div className="card history">
       <div className="profile">
         {me && <Profile me={me} history={state.history} />}
         <button
